@@ -5,7 +5,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PIP_NO_CACHE_DIR=1
 
 WORKDIR /srv
-COPY pyproject.toml ./
+COPY pyproject.toml LICENSE ./
 COPY masterblaster ./masterblaster
 ARG DEV=0
 RUN pip install --upgrade "pip>=26.3" \

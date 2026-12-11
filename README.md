@@ -182,3 +182,7 @@ Screenshots in these docs use fictional data (`corp.local`); re-make them with `
 
 **Planning**
 - [ROADMAP.md](docs/ROADMAP.md): build phases, status, decisions, platform access rules
+
+## License
+
+Licensed under the [Apache License, Version 2.0](LICENSE).
