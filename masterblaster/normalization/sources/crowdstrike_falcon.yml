@@ -1,0 +1,57 @@
+# CrowdStrike Falcon: process context on detections and on category-less "Vertex" events, and the network accesses
+# they embed (crowdstrike.network_accesses: a list, one connection per item). Both are read with the processes.
+# Its action.properties.LogonType is a placeholder zero, not a log-on: no logon record.
+#
+# Verified 2026-11-21/22 on live Sekoia data as the hand-written mapping it replaces (1.x sekoia_common.py):
+# records identical event by event (tests/test_sekoia_telemetry.py). Its events are claimed here, so the generic
+# ECS source (ecs_endpoint.yml) leaves them alone in the process stream.
+source: crowdstrike_falcon
+title: CrowdStrike Falcon
+
+siems:
+  sekoia:                                       # intake format "CrowdStrike Falcon"
+    status: verified
+    collect_with: process_start
+    dialects: ["crowdstrike falcon"]   # its intake dialect: one count answers presence for all sources
+    recognize: {field: sekoiaio.intake.dialect, eq: crowdstrike falcon}
+    raw_terms:
+      process_start:
+        - 'sekoiaio.intake.dialect:"crowdstrike falcon"'
+    records:
+      process:
+        when:
+          any: [{field: process.name, exists: true}, {field: process.executable, exists: true}]
+        fields:
+          host_id: {from: [host.id, agent.id, crowdstrike.host_id, host.name, log.hostname], default: unknown-host}
+          host_name: {from: [host.name, log.hostname], default: unknown-host}
+          os: {from: host.os.type}
+          image_path: {from: [process.executable, process.name], default: unknown}
+          parent_path: {from: [process.parent.executable, process.parent.name]}
+          user_name: {from: user.name}
+          account:
+            fn:
+              name: domain_account
+              args: {user: user.name, domain: user.domain, upn_as_is: true, skip_machine: true,
+                     skip_domains: [nt authority, window manager, font driver host, nt service]}
+          command_line: {from: process.command_line}
+          hash_sha256: {from: [process.hash.sha256, file.hash.sha256]}
+
+      network_connection:
+        when: {field: crowdstrike.network_accesses.LocalAddress, exists: true}
+        each: [crowdstrike.network_accesses.LocalAddress, crowdstrike.network_accesses.LocalPort,
+               crowdstrike.network_accesses.RemoteAddress, crowdstrike.network_accesses.RemotePort,
+               crowdstrike.network_accesses.ConnectionDirection]
+        fields:
+          host_id: {from: [host.id, agent.id, crowdstrike.host_id, host.name, log.hostname], default: unknown-host}
+          host_name: {from: [host.name, log.hostname], default: unknown-host}
+          os: {from: host.os.type}
+          local_ip: {from: crowdstrike.network_accesses.LocalAddress, transform: str}
+          local_port: {from: crowdstrike.network_accesses.LocalPort, transform: int}
+          remote_ip: {from: crowdstrike.network_accesses.RemoteAddress, transform: str}
+          remote_port: {from: crowdstrike.network_accesses.RemotePort, transform: int}
+          direction:                            # 0 inbound, 1 outbound: SOL gives an integer, raw search a string
+            from: crowdstrike.network_accesses.ConnectionDirection
+            map: {0: inbound, 1: outbound}
+            map_only: true
+            default: inbound
+          process_name: {from: process.name}

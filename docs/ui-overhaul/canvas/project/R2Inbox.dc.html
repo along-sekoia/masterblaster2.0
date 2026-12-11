@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>D: Inbox</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/sekoia/tokens.css">
+<link rel="stylesheet" href="ds/sekoia/components/bundle.css">
+<script src="ds/sekoia/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#212223}a:hover{color:#0051df}
+.r:hover{background:#f7f7f7}
+</style>
+</helmet>
+<div style="min-height: 960px; background: var(--white); color: var(--ink); font-family: var(--font-body); font-size: 15px;">
+  <header style="display: flex; align-items: center; gap: var(--space-l); height: 64px; padding: 0 var(--space-xl); border-bottom: 1px solid var(--grey-100);">
+    <span style="font-family: var(--font-eyebrow); font-weight: 700; font-size: 14px; letter-spacing: .06em;">MASTERBLASTER</span>
+    <nav aria-label="Main" style="display: flex; gap: var(--space-l); font-size: 14px;">
+      <a href="#" style="text-decoration: none; font-weight: 600;">Inbox</a>
+      <a href="#" style="text-decoration: none; color: var(--ink-muted);">Customers</a>
+      <a href="#" style="text-decoration: none; color: var(--ink-muted);">Operations</a>
+    </nav>
+    <span style="margin-left: auto; display: flex; align-items: center; gap: var(--space-xs); color: var(--ink-muted); font-size: 13px;">Search <kbd style="font-family: var(--font-eyebrow); font-size: 11px; border: 1px solid var(--border); border-radius: var(--radius-xs); padding: 1px 6px;">Ctrl K</kbd></span>
+    <span style="width: 30px; height: 30px; border-radius: 50%; background: var(--grey-100); display: grid; place-items: center; font-size: 12px; font-weight: 600;" aria-label="Your account">AL</span>
+  </header>
+
+  <main style="max-width: 760px; margin: 0 auto; padding: var(--space-xxl) var(--space-l);">
+    <h1 class="sk-h3" style="font-size: 36px; line-height: 1.15;">7 things need you</h1>
+    <p style="margin: var(--space-xs) 0 var(--space-xl); color: var(--ink-muted);">Across 18 customers. Everything else is healthy.</p>
+
+    <sc-for list="{{groups}}" as="g" hint-placeholder-count="3">
+      <section style="margin-bottom: var(--space-xl);">
+        <h2 class="sk-eyebrow" style="font-size: 12px; color: var(--ink-muted); padding-bottom: var(--space-xs); border-bottom: 1px solid var(--border);">{{g.title}}</h2>
+        <sc-for list="{{g.items}}" as="r" hint-placeholder-count="2">
+          <div class="r" onClick="{{r.pick}}" style="{{r.style}}">
+            <span style="{{r.dot}}"></span>
+            <span style="flex: 1; min-width: 0;">
+              <span style="display: block; font-weight: 500;">{{r.title}}</span>
+              <span style="display: block; font-size: 13px; color: var(--ink-muted); margin-top: 2px;">{{r.sub}}</span>
+            </span>
+            <sc-if value="{{r.on}}" hint-placeholder-val="{{false}}">
+              <x-import component-from-global-scope="SekoiaDesignSystem_495c0c.Button" variant="primary" size="sm">{{r.action}}</x-import>
+            </sc-if>
+            <sc-if value="{{r.off}}" hint-placeholder-val="{{true}}">
+              <span style="font-size: 13px; color: var(--ink-muted);">{{r.age}}</span>
+            </sc-if>
+          </div>
+        </sc-for>
+      </section>
+    </sc-for>
+
+    <p style="margin: 0; font-size: 13px; color: var(--ink-muted);">J and K to move, Enter to act. <a href="#">See all customers</a></p>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":960}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { sel: 'a1' }; }
+  renderVals() {
+    const groups = [
+      ['Decide', [
+        ['a1', 'gap', 'Domain Admins gained 2 members', 'Mercator Conseil · svc_deploy, a.renaud · no rule covers it', '14 min', 'Explain'],
+        ['a2', 'gap', 'Mark pki-root as Tier 0', 'Allsafe · requested by j.morel', '1 h', 'Approve'],
+        ['a3', 'gap', 'Delete rule "IT admins may reach servers"', 'Northwind · requested by partner', '1 d', 'Review']
+      ]],
+      ['Explain', [
+        ['b1', 'gap', 'svc_backup logged on to fs-02', 'Mercator Conseil · interactive · not expected', '2 h', 'Add rule'],
+        ['b2', 'gap', 'a.martin reached sql-prod over RDP', 'Allsafe · privileged · outside rule hours', '3 h', 'Add rule'],
+        ['b3', 'quiet', 'Maintenance window ends Friday', 'Northwind · 12 hosts', '2 d', 'Extend']
+      ]],
+      ['Fix', [
+        ['c1', 'fail', 'Directory sync failing', 'Wraith Corp · BloodHound token expired · 6 h', '6 h', 'Fix source']
+      ]]
+    ];
+    const dot = { gap: '#ff8244', fail: '#ca000c', quiet: '#c2c5c8' };
+    return {
+      groups: groups.map(([title, items]) => ({ title, items: items.map(([id, k, t, s, age, action]) => {
+        const on = this.state.sel === id;
+        return { title: t, sub: s, age, action, on, off: !on,
+          dot: 'width:8px;height:8px;border-radius:50%;flex:0 0 8px;background:' + dot[k],
+          style: 'display:flex;align-items:center;gap:16px;min-height:64px;padding:10px 12px;margin:0 -12px;border-radius:8px;cursor:pointer;' + (on ? 'background:#f0f3f6' : ''),
+          pick: () => this.setState({ sel: id }) };
+      }) }))
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+# Joins MasterBlaster's api and worker to the local dev BloodHound network (dev/bloodhound/docker-compose.yml), so a
+# BloodHound source at http://bloodhound:8080 keeps working across rebuilds. Enable it locally, e.g. in the git-ignored
+# .env:  COMPOSE_FILE=docker-compose.yml:dev/bloodhound/compose.bloodhound.yml   (start the BloodHound stack first)
+services:
+  api:
+    networks: [default, bloodhound]
+  worker:
+    networks: [default, bloodhound]
+
+networks:
+  bloodhound:
+    name: mb2-bloodhound_default
+    external: true

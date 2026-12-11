@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}MasterBlaster 2.0{% endblock %}</title>
+<script>try { if (localStorage.getItem("mb-menu") === "collapsed") document.documentElement.dataset.menu = "collapsed"; } catch (e) {}</script>
+<link rel="stylesheet" href="/static/app.css?v={{ asset_v }}">
+<script src="/static/app.js?v={{ asset_v }}" defer></script></head>
+<body>
+{% if ctx %}
+{% import "_ui.html" as ui %}
+{% set sh = shell if shell is defined else {"pending_approvals": 0, "live_writes": [], "path": "", "customers": [], "current": None, "recent": []} %}
+{% set here = nav if nav is defined else "" %}
+{% set ctab = customer_tab if customer_tab is defined else "" %}
+{% set is_soc_admin = ctx.is_soc and ctx.role == "admin" %}
+{% set cur = sh.current %}
+{% set tabs = ("overview", "host", "identity", "application", "groups", "rules", "context", "alerts", "posture") %}
+{% macro item(href, icon, text, on=False, count=0, label=None) -%}
+<a href="{{ href }}" class="mi{{ ' on' if on }}" {% if on %}aria-current="page"{% endif %} title="{{ text }}">{{ ui.icon(icon) }}<span class="t">{{ text }}</span>{% if count %}<span class="n" aria-label="{{ count }} {{ label or 'waiting' }}">{{ count }}</span>{% endif %}</a>
+{%- endmacro %}
+{% macro area(key, icon, text) -%}
+{{ item("/customers/" ~ cur.id ~ "?tab=" ~ key if cur else "/", icon, text, on=(ctab == key)) }}
+{%- endmacro %}
+<div class="app">
+<nav class="menu" aria-label="Main">
+  <div class="menu-head">
+    <a class="brand" href="{{ '/customers/' ~ cur.id if cur else '/' }}"><span class="mark" aria-hidden="true">MB</span><span class="t">MasterBlaster</span></a>
+    <button type="button" class="menu-toggle" data-menu-toggle aria-label="Collapse menu" title="Collapse menu">{{ ui.icon("panel") }}</button>
+  </div>
+  {{ area("overview", "overview", "Overview") }}
+  <div class="sect"><span class="t">Assets</span></div>
+  {{ area("host", "host", "Hosts") }}
+  {{ area("identity", "identity", "Identities") }}
+  {{ area("application", "app", "Applications") }}
+  {{ area("groups", "groups", "Directory groups") }}
+  <div class="sect"><span class="t">Business context</span></div>
+  {{ area("rules", "shield", "Expected access") }}
+  {{ area("context", "clock", "Time-bound context") }}
+  <div class="sect"><span class="t">Signals</span></div>
+  {{ area("alerts", "bell", "Alerts") }}
+  {{ area("posture", "pulse", "Posture changes") }}
+  {{ item("/approvals", "check", "Approvals", on=(here == "approvals"), count=sh.pending_approvals) }}
+  <div class="menu-foot">
+    {% if is_soc_admin %}
+      {% if cur %}{{ item("/admin/publish/" ~ cur.id, "send", "Publishing & sources", on=(ctab == "publishing")) }}{% endif %}
+      {{ item("/admin", "gauge", "Operations", on=(here == "operations" and ctab != "publishing")) }}
+    {% elif ctx.role == "partner_admin" %}{{ item("/admin", "gauge", "Team", on=(here == "operations")) }}{% endif %}
+    {{ item("/tokens", "key", "API tokens", on=(here == "tokens")) }}
+    <details class="who">
+      <summary class="mi" title="{{ ctx.email }}"><span class="avatar" aria-hidden="true">{{ ctx.email[:2] | upper }}</span><span class="t">{{ ctx.email }}</span></summary>
+      <div class="who-pop">
+        <div class="muted">{{ ctx.email }}<br>{{ ctx.role | replace("_", " ") }}</div>
+        <a href="/api/docs">API docs</a>
+        <form method="post" action="/logout"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="link">Sign out</button></form>
+      </div>
+    </details>
+  </div>
+</nav>
+<div class="main">
+  <header class="topbar">
+    <nav class="trail" aria-label="Breadcrumb">
+      <button type="button" class="switch" data-switcher aria-haspopup="dialog" title="Switch customer (Ctrl K)">
+        {{ cur.name if cur else "Choose a customer" }}{{ ui.icon("updown", 14) }}</button>
+      {% block crumbs %}{% endblock %}
+    </nav>
+    {% if sh.live_writes %}<a class="writes" {% if is_soc_admin %}href="/admin#tenants"{% endif %} role="status"
+      title="Platform writes allowed for {% for t in sh.live_writes %}{{ t.name }}{{ ' (sending)' if t.sending }}{{ ', ' if not loop.last }}{% endfor %}"><span class="dot warn" aria-hidden="true"></span>Live writes on · {% for t in sh.live_writes %}{{ t.name }}{{ ", " if not loop.last }}{% endfor %}</a>{% endif %}
+  </header>
+  <main class="content">
+  {% if flash %}<div class="flash {{ flash.kind }}" role="status">{{ flash.text }}</div>{% endif %}
+  {% block body %}{% endblock %}
+  </main>
+</div>
+</div>
+
+{% set target = ctab if ctab in tabs else "overview" %}
+<dialog class="switcher" id="switcher" aria-label="Switch customer">
+  <div class="find">{{ ui.icon("search", 16) }}<input type="search" placeholder="Find a customer" aria-label="Find a customer" data-filter="#switcher .opt" data-empty="switcher-none" autocomplete="off"></div>
+  <div class="opts">
+    {% if cur %}<div class="eb">Recent</div>
+    <a class="opt on" href="{{ '/admin/publish/' ~ cur.id if ctab == 'publishing' else '/customers/' ~ cur.id ~ '?tab=' ~ target }}" data-search="{{ cur.name | lower }}"><span>{{ cur.name }}</span><span class="muted">current</span></a>
+    {% for c in sh.recent %}<a class="opt" href="{{ '/admin/publish/' ~ c.id if ctab == 'publishing' else '/customers/' ~ c.id ~ '?tab=' ~ target }}" data-search="{{ c.name | lower }}"><span>{{ c.name }}</span></a>{% endfor %}
+    <div class="eb">All customers</div>{% endif %}
+    {% for c in sh.customers %}{% if not cur or (c.id != cur.id and c.id not in sh.recent | map(attribute="id")) %}
+    <a class="opt" href="{{ '/admin/publish/' ~ c.id if ctab == 'publishing' else '/customers/' ~ c.id ~ '?tab=' ~ target }}" data-search="{{ c.name | lower }}"><span>{{ c.name }}</span></a>{% endif %}{% endfor %}
+    <p class="muted" id="switcher-none" hidden>No customer matches.</p>
+  </div>
+  <div class="foot"><a href="/">Customer list and coverage</a><span class="muted"><kbd>Ctrl</kbd> <kbd>K</kbd></span></div>
+</dialog>
+{% else %}
+<main class="content">
+{% if flash %}<div class="flash {{ flash.kind }}" role="status">{{ flash.text }}</div>{% endif %}
+{% block anon %}{{ self.body() }}{% endblock %}
+</main>
+{% endif %}
+</body></html>

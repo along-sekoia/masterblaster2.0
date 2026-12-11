@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MasterBlaster UI overhaul: mockup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* Two directions, one structure. Switch with the toggle top-right. */
+:root, .light {
+  --bg:#f4f5f7; --surface:#fff; --surface-2:#f8f9fa; --line:#e6e8eb; --line-2:#eff1f3;
+  --ink:#111315; --ink-2:#3d4248; --muted:#6b7178; --faint:#9aa0a6;
+  --accent:#0051df; --accent-bg:#eef4ff;
+  --gap:#b23c00; --gap-bg:#fff4ec; --gap-line:#ffd2b8;
+  --t0:#7f0962; --t0-ink:#fff; --cr:#e8a3e8; --cr-ink:#3a0430; --hi:#fbeefb; --hi-ink:#7f0962;
+  --ok:#1f8a54;
+  --rail:#111315; --rail-ink:#8d9399; --rail-on:#fff; --rail-hover:#1f2225;
+  --card-shadow:0 1px 2px rgba(16,24,40,.04);
+  --glow:none;
+}
+.dark {
+  --bg:#0b0d12; --surface:#12151c; --surface-2:#181c25; --line:#232834; --line-2:#1b1f29;
+  --ink:#eef0f4; --ink-2:#c3c8d2; --muted:#8a92a2; --faint:#5d6576;
+  --accent:#7aa7ff; --accent-bg:rgba(122,167,255,.12);
+  --gap:#ff9a5c; --gap-bg:rgba(255,130,68,.10); --gap-line:rgba(255,130,68,.35);
+  --t0:#ff5fc8; --t0-ink:#1a0414; --cr:#b7479a; --cr-ink:#fff; --hi:rgba(255,95,200,.10); --hi-ink:#ff9ddc;
+  --ok:#3ddc97;
+  --rail:#080a0e; --rail-ink:#6b7385; --rail-on:#fff; --rail-hover:#141823;
+  --card-shadow:0 0 0 1px rgba(255,255,255,.02), 0 8px 24px -12px rgba(0,0,0,.6);
+  --glow:0 0 24px -4px rgba(255,95,200,.45);
+}
+*{box-sizing:border-box} html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:14px/1.5 Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased;transition:background .2s}
+a{color:inherit;text-decoration:none}
+.num,.big{font-variant-numeric:tabular-nums}
+.mono{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:12px}
+
+.switch{position:fixed;bottom:16px;right:18px;z-index:9;display:flex;gap:4px;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:4px;box-shadow:0 6px 20px rgba(0,0,0,.12)}
+.switch button{border:0;background:none;color:var(--muted);font:600 12px Inter;padding:6px 12px;border-radius:7px;cursor:pointer}
+.switch button.on{background:var(--ink);color:var(--bg)}
+
+.app{display:flex;min-height:100vh}
+/* Slim rail: 3 destinations + you. Customer navigation moves into the page. */
+.rail{flex:0 0 64px;background:var(--rail);display:flex;flex-direction:column;align-items:center;padding:14px 0;gap:6px;position:sticky;top:0;height:100vh}
+.logo{width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,#ff5fc8,#7aa7ff);display:grid;place-items:center;color:#fff;font:800 13px Inter;margin-bottom:14px;box-shadow:var(--glow)}
+.light .logo{background:#fff;color:#111;box-shadow:none}
+.rail a{width:42px;height:42px;border-radius:11px;display:grid;place-items:center;color:var(--rail-ink);position:relative}
+.rail a:hover{background:var(--rail-hover);color:#fff}
+.rail a.on{background:var(--rail-hover);color:var(--rail-on)}
+.rail a.on::before{content:"";position:absolute;left:-11px;top:10px;bottom:10px;width:3px;border-radius:0 3px 3px 0;background:#ff5fc8}
+.light .rail a.on::before{background:#fff}
+.rail svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.rail .badge{position:absolute;top:6px;right:5px;min-width:16px;height:16px;border-radius:8px;background:#ff8244;color:#111;font:700 10px/16px Inter;text-align:center;padding:0 4px}
+.rail .sp{flex:1}
+.avatar{width:32px;height:32px;border-radius:50%;background:var(--rail-hover);color:var(--rail-ink);display:grid;place-items:center;font:600 12px Inter}
+
+.main{flex:1;min-width:0}
+/* Top bar: where am I + jump anywhere */
+.top{height:60px;display:flex;align-items:center;gap:16px;padding:0 28px;border-bottom:1px solid var(--line);background:var(--surface);position:sticky;top:0;z-index:5}
+.dark .top{background:rgba(11,13,18,.8);backdrop-filter:blur(12px)}
+.crumb{display:flex;align-items:center;gap:8px;font-weight:600}
+.crumb .sw{display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:9px;border:1px solid var(--line);background:var(--surface-2);cursor:pointer}
+.crumb .sw small{color:var(--muted);font-weight:500}
+.crumb .sep{color:var(--faint)}
+.search{margin-left:auto;display:flex;align-items:center;gap:10px;width:380px;height:38px;border-radius:10px;border:1px solid var(--line);background:var(--surface-2);padding:0 12px;color:var(--muted)}
+.search kbd{margin-left:auto;font:600 11px Inter;border:1px solid var(--line);border-radius:5px;padding:1px 6px;color:var(--muted);background:var(--surface)}
+.live{display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:600;color:var(--gap);background:var(--gap-bg);border:1px solid var(--gap-line);padding:5px 10px;border-radius:999px}
+.pulse{width:7px;height:7px;border-radius:50%;background:#ff8244;box-shadow:0 0 0 0 rgba(255,130,68,.6);animation:p 2s infinite}
+@keyframes p{70%{box-shadow:0 0 0 7px rgba(255,130,68,0)}100%{box-shadow:0 0 0 0 rgba(255,130,68,0)}}
+
+.content{max-width:1240px;margin:0 auto;padding:28px 32px 60px}
+.head{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;margin-bottom:22px}
+h1{margin:0;font:700 30px/1.1 Inter;letter-spacing:-.02em}
+.head p{margin:6px 0 0;color:var(--muted)}
+.btn{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 14px;border-radius:9px;font:600 13px Inter;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
+.btn.primary{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.dark .btn.primary{background:linear-gradient(135deg,#ff5fc8,#a46bff);color:#fff;border:0;box-shadow:var(--glow)}
+
+/* 4 tabs instead of 10 rail items */
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:24px}
+.tabs a{padding:10px 14px;color:var(--muted);font-weight:600;border-bottom:2px solid transparent;margin-bottom:-1px;display:flex;gap:8px;align-items:center}
+.tabs a.on{color:var(--ink);border-color:var(--ink)}
+.dark .tabs a.on{border-color:#ff5fc8}
+.tabs .n{font-size:11px;background:var(--surface-2);border:1px solid var(--line);color:var(--muted);border-radius:999px;padding:0 7px}
+.tabs .n.hot{background:var(--gap-bg);border-color:var(--gap-line);color:var(--gap)}
+.tabs .end{margin-left:auto}
+
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:26px}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px;box-shadow:var(--card-shadow);position:relative;overflow:hidden}
+.kpi .l{font-size:12.5px;color:var(--muted);font-weight:500}
+.kpi .big{font:700 32px/1.1 Inter;letter-spacing:-.02em;margin-top:8px}
+.kpi .s{font-size:12.5px;color:var(--muted);margin-top:4px}
+.kpi.t0{border-color:var(--cr)} .kpi.t0 .big{color:var(--hi-ink)}
+.dark .kpi.t0{background:radial-gradient(120% 90% at 100% 0%,rgba(255,95,200,.16),transparent 60%),var(--surface)}
+.kpi.gap{border-color:var(--gap-line);background:var(--gap-bg)} .kpi.gap .big{color:var(--gap)}
+.ring{position:absolute;right:16px;top:16px;width:54px;height:54px}
+.bar{height:6px;border-radius:6px;background:var(--line-2);margin-top:12px;overflow:hidden}
+.bar span{display:block;height:100%;background:var(--ink);border-radius:6px}
+.dark .bar span{background:linear-gradient(90deg,#7aa7ff,#ff5fc8)}
+
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:22px}
+h2{font:700 15px Inter;margin:0 0 12px;display:flex;align-items:center;gap:10px}
+h2 .c{color:var(--muted);font-weight:500}
+.queue{background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden;box-shadow:var(--card-shadow)}
+.item{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:14px;align-items:center;padding:14px 18px;border-bottom:1px solid var(--line-2)}
+.item:last-child{border:0}
+.item:hover{background:var(--surface-2)}
+.sq{width:44px;height:44px;border-radius:11px;display:grid;place-items:center;font:700 15px Inter}
+.sq.t0{background:var(--t0);color:var(--t0-ink)} .dark .sq.t0{box-shadow:var(--glow)}
+.sq.gap{background:var(--gap-bg);color:var(--gap);border:1px solid var(--gap-line)}
+.sq.ok{background:var(--accent-bg);color:var(--accent)}
+.item b{display:block;font-weight:600}
+.item .why{font-size:13px;color:var(--muted)}
+.chips{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.chip{font-size:12px;padding:2px 8px;border-radius:6px;background:var(--surface-2);border:1px solid var(--line);color:var(--ink-2)}
+.chip.gap{background:var(--gap-bg);border-color:var(--gap-line);color:var(--gap)}
+.go{color:var(--muted);font-size:20px}
+
+.side{display:flex;flex-direction:column;gap:16px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px 18px;box-shadow:var(--card-shadow)}
+.pipe{display:flex;flex-direction:column;gap:2px}
+.pipe div{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px dashed var(--line)}
+.pipe div:last-child{border:0}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 3px color-mix(in srgb,var(--ok) 20%,transparent)}
+.dot.off{background:transparent;box-shadow:inset 0 0 0 2px var(--faint)}
+.pipe span:last-child{margin-left:auto;font-size:12.5px;color:var(--muted)}
+.inv a{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line-2)}
+.inv a:last-child{border:0}
+.inv .muted{color:var(--muted)}
+.note{max-width:1240px;margin:0 auto;padding:0 32px 40px;color:var(--muted);font-size:12.5px}
+</style></head>
+<body class="light">
+<div class="switch"><button data-t="light" class="on">A · Refined light</button><button data-t="dark">B · Night console</button></div>
+<div class="app">
+<nav class="rail">
+  <div class="logo">MB</div>
+  <a class="on" title="Customers"><svg viewBox="0 0 24 24"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 9h1M9 13h1M14 9h1M14 13h1M10 21v-4h4v4"/></svg></a>
+  <a title="Approvals"><svg viewBox="0 0 24 24"><path d="M4 13l4 4L20 5"/></svg><span class="badge">3</span></a>
+  <a title="Operations"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></a>
+  <div class="sp"></div>
+  <div class="avatar" title="Account, API tokens, docs, sign out">AL</div>
+</nav>
+<div class="main">
+  <div class="top">
+    <div class="crumb"><span style="color:var(--muted)">Customers</span><span class="sep">/</span>
+      <span class="sw">Mercator Conseil <small>▾</small></span></div>
+    <div class="search"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>Jump to a customer, host, account, alert…<kbd>Ctrl K</kbd></div>
+    <span class="live"><span class="pulse"></span>Live writes</span>
+  </div>
+  <div class="content">
+    <div class="head">
+      <div><h1>Mercator Conseil</h1><p>412 hosts · 1,380 identities · telemetry and publishing on</p></div>
+      <div style="display:flex;gap:8px"><a class="btn">Add context</a><a class="btn primary">New expected access</a></div>
+    </div>
+    <div class="tabs">
+      <a class="on">Overview</a>
+      <a>Inventory <span class="n">1,931</span></a>
+      <a>Access rules <span class="n">14</span></a>
+      <a>Activity <span class="n hot">7</span></a>
+      <a class="end">Settings</a>
+    </div>
+
+    <div class="kpis">
+      <div class="kpi"><div class="l">Business context coverage</div><div class="big">68%</div><div class="bar"><span style="width:68%"></span></div><div class="s">1,312 of 1,931 labelled</div></div>
+      <div class="kpi t0"><div class="l">Crown jewels</div><div class="big">6 <span style="color:var(--muted);font-weight:500;font-size:20px">/ 23</span></div><div class="s">Tier 0 / Critical</div></div>
+      <div class="kpi"><div class="l">Expected access</div><div class="big">14</div><div class="s">rules · 3 active windows</div></div>
+      <div class="kpi gap"><div class="l">Unexplained changes · 30d</div><div class="big">7</div><div class="s">high or critical, nobody said why</div></div>
+    </div>
+
+    <div class="grid">
+      <div>
+        <h2>Needs attention <span class="c">4</span></h2>
+        <div class="queue">
+          <a class="item"><div class="sq gap">7</div><div><b>Explain directory changes</b><div class="why">New members in privileged groups with no rule or context covering them.</div>
+            <div class="chips"><span class="chip gap">Domain Admins +2</span><span class="chip gap">Backup Operators +1</span><span class="chip">+4 more</span></div></div><span class="go">›</span></a>
+          <a class="item"><div class="sq t0">5</div><div><b>Label Tier 0 suspects</b><div class="why">Domain controllers and CA servers observed but not declared critical.</div>
+            <div class="chips"><span class="chip">dc01.mercator.local</span><span class="chip">dc02.mercator.local</span><span class="chip">pki-root</span></div></div><span class="go">›</span></a>
+          <a class="item"><div class="sq gap">12</div><div><b>Admin logons not covered by a rule</b><div class="why">Privileged accounts reaching servers outside expected access.</div>
+            <div class="chips"><span class="chip">svc_backup → fs-02</span><span class="chip">a.martin → sql-prod</span></div></div><span class="go">›</span></a>
+          <a class="item"><div class="sq ok">2</div><div><b>Context ending this week</b><div class="why">Maintenance window and a travel exception close soon.</div></div><span class="go">›</span></a>
+        </div>
+      </div>
+      <div class="side">
+        <div class="panel"><h2>Pipeline</h2>
+          <div class="pipe"><div><span class="dot"></span>Telemetry<span>2 min ago</span></div><div><span class="dot"></span>Directory<span>BloodHound · 1h</span></div><div><span class="dot"></span>Publishing<span>verified 14 min ago</span></div></div></div>
+        <div class="panel inv"><h2>Inventory</h2>
+          <a><span>Hosts</span><span class="num">412 <span class="muted">· 301 labelled</span></span></a>
+          <a><span>Identities</span><span class="num">1,380 <span class="muted">· 960</span></span></a>
+          <a><span>Applications</span><span class="num">139 <span class="muted">· 51</span></span></a>
+          <a><span>Directory groups</span><span class="num">212</span></a></div>
+      </div>
+    </div>
+  </div>
+  <p class="note">Mockup with placeholder numbers. Structure is the same in both directions; only the skin differs.</p>
+</div></div>
+<script>
+document.querySelectorAll('.switch button').forEach(b=>b.onclick=()=>{document.body.className=b.dataset.t;document.querySelectorAll('.switch button').forEach(x=>x.classList.toggle('on',x===b))});
+if(location.hash==='#dark'){document.querySelector('[data-t=dark]').click()}
+</script>
+</body></html>

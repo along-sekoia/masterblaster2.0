@@ -1,0 +1,105 @@
+# Microsoft 365 unified audit log: Entra sign-ins (record type 15, UserLoggedIn / UserLoginFailed) and Entra
+# directory changes (record type 8: group membership, application consent, account changes).
+# Sign-ins: verified 2026-11-21/22 on live Sekoia data (pilot community).
+# Directory changes: built 2026-11-22 against the pilot community's GENERATED data. Real tenants may differ:
+# operation names usually end with a period ("Add member to group."), the member / actor / object id layout and the
+# modified-property names should be re-checked on the first real tenant (docs/ADDING_A_SOURCE.md, "Verifying a draft").
+source: office365
+title: Microsoft 365 / Office 365 audit log
+platform: entra_id                          # the identity provider behind these events
+
+siems:
+  sekoia:                                   # intake format "Microsoft 365 / Office 365"
+    status: verified
+    collect_with: authentication            # sign-ins: read with the log-ons (they are tagged event.category authentication)
+    dialects: ["microsoft 365 / office 365"]   # its intake dialect: one count answers presence for all sources
+    recognize:
+      all:
+        - {field: azuread.category, exists: false}
+        - {field: office365.record_type, exists: true}
+        - any:
+            - {field: service.name, eq: AzureActiveDirectory}
+            - {field: office365.auth.request_type, exists: true}
+    raw_terms:                              # must not overlap other sources' terms: Entra's audit log uses the same
+      directory_change:                     # operation names, so the term keys on Office 365's own record type
+        - 'office365.record_type:"8"'
+    records:
+      sign_in:                              # only the logon operations; other Entra audit operations are not sign-ins
+        when:                               # the operation name: Sekoia sets both fields on live data
+          any:
+            - {field: event.action, in: [UserLoggedIn, UserLoginFailed]}
+            - {field: action.name, in: [UserLoggedIn, UserLoginFailed]}
+        fields:
+          identity: {from: [user.email, user.id, user.name]}
+          display_name: {from: user.full_name}
+          sign_in_type: interactive
+          country: {from: source.geo.country_iso_code, transform: country}
+          user_agent: {from: user_agent.original}
+          app_id: {from: office365.context.client.id}
+          app_name: {from: office365.context.client.name}
+
+      group_membership:
+        collect_with: directory_change
+        status: draft
+        when:
+          field: event.action
+          in: [Add member to group, Add member to group., Remove member from group, Remove member from group.]
+        fields:
+          identity: {from: [office365.audit.object_id, user.target.email, user.target.name]}   # the member
+          group_name:
+            fn: {name: list_param, args: [office365.context.modified_properties, Group.DisplayName, Name, NewValue]}
+          group_id:
+            fn: {name: list_param, args: [office365.context.modified_properties, Group.ObjectID, Name, NewValue]}
+          change:
+            from: event.action
+            map: {add member to group: added, add member to group.: added,
+                  remove member from group: removed, remove member from group.: removed}
+            map_only: true
+          actor: {from: [user.email, user.id, user.name]}
+
+      app_consent:
+        collect_with: directory_change
+        status: draft
+        when: {field: event.action, in: [Consent to application, Consent to application.]}
+        fields:
+          identity: {from: [user.email, user.id, user.name]}                                  # who consented
+          app_id:
+            from: office365.audit.object_id
+            fn: {name: list_param, args: [office365.context.modified_properties, TargetId.ServicePrincipalNames,
+                                          Name, NewValue]}
+          service_principal_id: {from: office365.audit.object_id}
+          permissions:
+            fn: {name: list_param, args: [office365.context.modified_properties, ConsentAction.Permissions, Name,
+                                          NewValue]}
+          admin_consent:
+            fn: {name: list_param, args: [office365.context.modified_properties, ConsentContext.IsAdminConsent,
+                                          Name, NewValue]}
+            transform: bool
+          app_only:
+            fn: {name: list_param, args: [office365.context.modified_properties, ConsentContext.IsAppOnly, Name,
+                                          NewValue]}
+            transform: bool
+
+      account_change:                       # names of the changed properties only; their values are not kept
+        collect_with: directory_change
+        status: draft
+        when:
+          field: event.action
+          in: [Update user, Update user., Add user, Add user., Delete user, Delete user., Change user password,
+               Change user password., Reset user password, Reset user password., Disable account, Disable account.,
+               Enable account, Enable account.]
+        fields:
+          identity: {from: [office365.audit.object_id, user.target.email, user.target.name]}   # the account changed
+          change:
+            from: event.action
+            map: {update user: updated, update user.: updated, add user: created, add user.: created,
+                  delete user: deleted, delete user.: deleted, change user password: password_changed,
+                  change user password.: password_changed, reset user password: password_reset,
+                  reset user password.: password_reset, disable account: disabled, disable account.: disabled,
+                  enable account: enabled, enable account.: enabled}
+            map_only: true
+          properties: {fn: {name: list_names, args: [office365.context.modified_properties, Name]}}
+          account_enabled:
+            fn: {name: list_param, args: [office365.context.modified_properties, AccountEnabled, Name, NewValue]}
+            transform: bool
+          actor: {from: [user.email, user.id, user.name]}

@@ -1,0 +1,48 @@
+# --- Customer data: never commit -----------------------------------------------
+*_KnowledgeBase/
+*.7z
+*.xlsx
+*.xls
+*.csv
+~$*
+
+# Tenant-specific deployment records (UUIDs, customer names); kept locally only
+docs/local/
+sekoia/format/deployed/
+
+# --- Secrets ---------------------------------------------------------------------
+.env
+.env.*
+!.env.example
+certs/
+*.key
+*.pem
+*.crt
+secrets/
+
+# --- Local / generated -------------------------------------------------------------
+__pycache__/
+*.pyc
+.pytest_cache/
+*.db
+*.sqlite
+.venv/
+.claude/
+
+# MasterBlaster 2.0 local bootstrap secrets and scan deny-list (never commit)
+secrets/
+.scan-denylist.txt
+
+build/
+*.egg-info/
+
+# local BloodHound CE test instance: generated env file
+dev/bloodhound/.env
+
+# SpecterOps public BloodHound sample datasets (large; fetched locally for the dev instance)
+dev/bloodhound/sample/
+
+# dummy-data roster built from a live SIEM (names of real/demo tenants: never commit)
+dev/dummydata/roster.json
+dev/dummydata/scenario.json
+dev/dummydata/out/

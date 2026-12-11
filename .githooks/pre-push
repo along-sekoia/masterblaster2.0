@@ -1,0 +1,17 @@
+#!/bin/sh
+# Blocks a push if secrets or deny-listed customer data are found.
+# Enabled per clone with:  git config core.hooksPath .githooks
+cd "$(git rev-parse --show-toplevel)" || exit 1
+LIST=.git/scan-files.txt
+git ls-files --cached --others --exclude-standard > "$LIST" || exit 1
+if command -v python3 >/dev/null 2>&1 && python3 -c "import sys" >/dev/null 2>&1; then
+  python3 scripts/scan_repo.py --files "$LIST"
+else
+  # No local Python (e.g. Windows): run the scanner in the official Python image
+  MSYS_NO_PATHCONV=1 docker run --rm -v "$(pwd -W 2>/dev/null || pwd):/src:ro" -w /src python:3.12-slim \
+    python scripts/scan_repo.py --files "$LIST"
+fi
+status=$?
+rm -f "$LIST"
+[ "$status" -ne 0 ] && echo "pre-push: push blocked by scripts/scan_repo.py (findings above)"
+exit "$status"

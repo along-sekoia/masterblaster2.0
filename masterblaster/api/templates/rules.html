@@ -1,0 +1,22 @@
+{% extends "base.html" %}{% set nav = "operations" %}{% block title %}Detection rules · {{ tenant.name }} · MasterBlaster 2.0{% endblock %}{% block crumbs %}<span class="sep">/</span><a href="/admin#tenants">Operations</a><span class="sep">/</span><span class="here">Tenants</span>{% endblock %}{% block body %}
+<h1>Detection rules: {{ tenant.name }}</h1>
+<p class="sub">Starter rules on MasterBlaster events, rendered for {{ tenant.siem_type }}. The SIEM raises the alerts natively; MasterBlaster never alerts itself.</p>
+<div class="panel"><h2>Settings: which starter rules are on</h2>
+<p>Each rule has its own switch. Turning one on creates (or re-enables) it in {{ tenant.name }}; turning it off disables it there (it stays, with its history). Off until you turn it on.</p>
+{% if not can_apply %}<p class="muted">This SIEM connector can only render rules: the switches record your choice; create the rules by hand from the previews.</p>
+{% elif not tenant.allow_writes %}<p class="flash warn">Platform writes are off for {{ tenant.name }}: switches are saved and applied once writes are on (Operations, Tenants).</p>
+{% else %}<form method="post" action="/admin/tenants/{{ tenant.id }}/rules/sync" data-write data-confirm="This WRITES every starter rule's saved on / off state to {{ tenant.name }}. Continue?"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="ghost">Apply saved choices to {{ tenant.name }}</button></form>{% endif %}
+<div class="tablewrap"><table><tr><th>Starter rule</th><th>Severity</th><th>State</th><th></th></tr>
+{% for r in rules %}{% set on = states.get(r.name) %}<tr><td><a href="#rule-{{ loop.index }}">{{ r.name }}</a></td>
+<td><span class="pill c-{{ {'critical': 'tier0', 'high': 'critical', 'medium': 'high'}.get(r.severity, 'standard') }}">{{ r.severity }}</span></td>
+<td>{% if on %}<span class="pill s-active">on</span>{% else %}<span class="muted">off</span>{% endif %}</td>
+<td><form method="post" action="/admin/tenants/{{ tenant.id }}/rules/toggle"{% if can_apply and tenant.allow_writes %} data-write data-confirm="This WRITES to {{ tenant.name }}: {{ 'disable' if on else 'create / enable' }} {{ r.name }}. Continue?"{% endif %}>
+<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="name" value="{{ r.name }}"><input type="hidden" name="on" value="{{ 'false' if on else 'true' }}">
+<button class="ghost">Turn {{ "off" if on else "on" }}</button></form></td></tr>{% endfor %}</table></div></div>
+{% for r in rules %}{% set a = artifacts[loop.index0] %}
+<div class="panel" id="rule-{{ loop.index }}"><h2>{{ r.name }} <span class="pill c-{{ {'critical': 'tier0', 'high': 'critical', 'medium': 'high'}.get(r.severity, 'standard') }}">{{ r.severity }}</span></h2>
+<p class="muted">{{ r.description }}</p>
+<p class="mono">{{ a.query }}</p>
+<details><summary>Full {{ tenant.siem_type }} rule</summary>{% if a.sigma %}<pre class="mono" style="white-space:pre-wrap">{{ a.sigma }}</pre>{% else %}<pre class="mono" style="white-space:pre-wrap">{{ pretty(a) }}</pre>{% endif %}</details>
+</div>{% endfor %}
+{% endblock %}

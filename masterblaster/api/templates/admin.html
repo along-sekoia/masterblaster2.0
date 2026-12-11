@@ -1,0 +1,171 @@
+{% extends "base.html" %}{% import "_ui.html" as ui %}
+{% set nav = "operations" %}
+{% block title %}{{ "Operations" if ctx.is_soc else "Team" }} · MasterBlaster 2.0{% endblock %}{% block crumbs %}<span class="sep">/</span><span class="here">{{ "Operations" if ctx.is_soc else "Team" }}</span>{% endblock %}{% block body %}
+{% if ctx.is_soc %}
+<div class="page-head">
+  <div><div class="eb">SOC administration</div><h1>Operations</h1>
+    <p class="sub" style="margin:6px 0 0">Per customer: collect telemetry → pull the directory → publish context to the SIEM. Then tenants, partners and people.</p></div>
+  <nav class="seg" aria-label="Sections"><a href="#customers" class="on">Pipeline</a><a href="#tenants">Tenants</a><a href="#partners">Partners</a><a href="#users">People</a><a href="#schedule">Schedule</a><a href="#import">Import</a></nav>
+</div>
+
+<h2 id="customers" style="margin-top:0">Pipeline</h2>
+{% if choices %}
+<form class="row" method="get" action="/admin#customers" style="margin-bottom:12px">
+  <div><label for="admin-tenant">Tenant</label>
+  <select id="admin-tenant" name="tenant" data-autosubmit>{% for c in choices %}
+    <option value="{{ c.id }}" {{ "selected" if chosen and c.id == chosen.id }}>{{ c.name }} · {{ c.customers }} customer{{ "s" if c.customers != 1 }}</option>{% endfor %}
+  </select></div>
+  <div><label for="customer-filter">Find a customer</label><input id="customer-filter" type="search" placeholder="name or id" autocomplete="off" data-filter="tr[data-customer]"></div>
+  <div class="shrink" style="padding-bottom:9px"><label class="check"><input type="checkbox" id="active-only" data-filter-active="tr[data-customer]"> only publishing or collecting</label></div>
+  <noscript><button class="ghost">Show</button></noscript>
+</form>
+{% endif %}
+{% if customers %}
+<div class="stats">
+  <div class="stat"><span class="eb">Customers</span><span class="big">{{ customers | length }}</span><span class="note">{% if chosen %}via {{ chosen.tenant.name }}{% endif %}</span></div>
+  <div class="stat"><span class="eb">Collecting</span><span class="big">{{ customers | selectattr("collect_enabled") | list | length }}</span><span class="note">telemetry read from the SIEM</span></div>
+  <div class="stat"><span class="eb">Publishing</span><span class="big">{{ customers | selectattr("enabled") | list | length }}</span><span class="note">context sent to the SIEM</span></div>
+  <div class="stat {{ 'gap' if health.failing }}"><span class="eb">Failing</span><span class="big">{{ health.failing }}</span><span class="note">{{ health.running }} running now</span></div>
+</div>
+<div class="tablewrap"><table>
+<tr><th>Customer</th><th>Curated by</th><th>Telemetry</th><th>Directory</th><th>Publishing</th></tr>
+{% for sc in customers %}{% set p = pipeline.get(sc.id, {}) %}
+<tr data-customer data-search="{{ (sc.name ~ ' ' ~ sc.external_id) | lower }}" data-active="{{ '1' if sc.enabled or sc.collect_enabled else '0' }}">
+<td><a href="/admin/publish/{{ sc.id }}"><strong>{{ sc.name }}</strong></a><span class="note mono">{{ sc.external_id }}</span>
+  <span class="note"><a href="/customers/{{ sc.id }}">Workspace</a> · <a href="/admin/publish/{{ sc.id }}">Publishing &amp; sources</a></span></td>
+<td><form class="row" method="post" action="/admin/customers/{{ sc.id }}" style="gap:6px;min-width:200px"><input type="hidden" name="csrf" value="{{ csrf }}">
+  <select name="partner_id" aria-label="Partner for {{ sc.name }}" data-autosubmit><option value="">SOC only</option>
+  {% for pt in partners %}<option value="{{ pt.id }}" {{ "selected" if sc.partner_id == pt.id }}>{{ pt.name }}</option>{% endfor %}</select>
+  <noscript><button class="ghost sm">Save</button></noscript></form></td>
+<td>{% set st = p.get("collect") %}
+  {% if sc.collect_enabled %}{{ ui.dot(st[0] if st else "ok", st[1] if st else "on") }}{% if st and st[2] %}<span class="note bad">{{ st[2] }}</span>{% endif %}{% else %}{{ ui.dot("off", "off") }}{% endif %}
+  <div class="actions" style="margin-top:6px">
+  <form method="post" action="/admin/customers/{{ sc.id }}" title="Reads endpoint and sign-in telemetry from the SIEM (read only)"><input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="collect_enabled" value="{{ 'false' if sc.collect_enabled else 'true' }}"><button class="ghost sm">{{ "Stop" if sc.collect_enabled else "Start" }}</button></form>
+  {% if sc.collect_enabled %}<form method="post" action="/admin/customers/{{ sc.id }}/recollect" class="actions" style="gap:4px" title="Clears this customer's collected context (not BloodHound, not what was already sent) and reads it again"
+    data-confirm="Clear {{ sc.name }}'s collected context and read it again? BloodHound data and what was already sent stay." data-confirm-ok="Re-collect"><input type="hidden" name="csrf" value="{{ csrf }}">
+  <label for="rc-{{ sc.id }}" style="position:absolute;left:-9999px">Days to re-collect</label><input id="rc-{{ sc.id }}" name="days" type="number" min="1" max="90" value="7" style="width:4.2em;height:30px;padding:2px 6px"><button class="ghost sm">Re-collect</button></form>{% endif %}
+  </div></td>
+<td>{% set st = p.get("directory") %}{{ ui.dot(st[0], st[1]) if st else ui.dot("off", "—") }}{% if st and st[2] %}<span class="note bad">{{ st[2] }}</span>{% endif %}</td>
+<td>{% set st = p.get("publish") %}
+  {% if sc.enabled %}{{ ui.dot(st[0] if st else "ok", "enabled" if not st or st[0] in ("ok", "off") else st[1]) }}{% if st and st[2] %}<span class="note bad">{{ st[2] }}</span>{% endif %}{% else %}{{ ui.dot("off", "off") }}{% endif %}
+  <form method="post" action="/admin/customers/{{ sc.id }}" style="margin-top:6px"><input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="enabled" value="{{ 'false' if sc.enabled else 'true' }}"><button class="ghost sm">{{ "Disable" if sc.enabled else "Enable" }}</button></form></td></tr>{% endfor %}
+</table></div>
+<p class="muted" id="no-match" hidden>No customer matches.</p>
+<p class="help">A customer sends only when its publishing is on, its tenant has platform writes and sending on, and a destination is provisioned. Open a customer for its publishing page.</p>
+{% else %}<div class="empty">No customers yet: sync a tenant.</div>{% endif %}
+
+<h2 id="tenants">Tenants</h2>
+{% if tenants %}
+{% for t in tenants %}
+<section class="card flush">
+  <div class="card-head"><div><strong>{{ t.name }}</strong> <span class="tag">{{ t.siem_type }}</span>
+    <span class="note mono">{% for k, val in t.settings.items() %}{{ k }}={{ val }}{{ "; " if not loop.last }}{% endfor %}{% if t.secrets_encrypted %} · credentials stored (encrypted){% endif %}</span></div>
+    <div class="actions"><form method="post" action="/admin/tenants/{{ t.id }}/sync"><input type="hidden" name="csrf" value="{{ csrf }}">
+      <button class="ghost sm" title="Reads the customer list from the SIEM. Changes nothing there.">Sync customers</button></form>
+      <a class="btn ghost sm" href="/admin/tenants/{{ t.id }}/rules">Detection rules</a><a class="btn ghost sm" href="/admin/tenants/{{ t.id }}/agents">AI agents</a></div></div>
+  <div class="steps" style="margin:0;border:0;border-radius:0">
+    <div><span class="eb">Platform writes</span>{{ ui.dot("warn", "on: MasterBlaster may write") if t.allow_writes else ui.dot("off", "off: read only") }}
+      <form method="post" action="/admin/tenants/{{ t.id }}/switches"
+        {% if t.allow_writes %}data-confirm="Block all writes to {{ t.name }}? Provisioning, sending, rules and runbooks stop." data-confirm-ok="Block writes"
+        {% else %}data-write data-confirm-title="Allow writes to {{ t.name }}?" data-confirm="MasterBlaster will be allowed to WRITE to {{ t.name }}: provisioning destinations, sending events, detection rules and runbooks. Each of those still has its own switch." data-confirm-word="{{ t.name }}" data-confirm-ok="Allow writes"{% endif %}>
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="allow_writes" value="{{ 'false' if t.allow_writes else 'true' }}">
+      <button class="{{ 'ghost' if t.allow_writes else 'write' }} sm">{{ "Turn off" if t.allow_writes else "Turn on" }}</button></form></div>
+    <div><span class="eb">Sending</span>{{ ui.dot("ok", "on") if t.send_enabled else ui.dot("off", "off") }}
+      <form method="post" action="/admin/tenants/{{ t.id }}/switches"
+        {% if t.send_enabled %}data-confirm="Stop all sending to {{ t.name }}? Changes queue until sending starts again." data-confirm-ok="Stop sending"
+        {% else %}data-write data-confirm-title="Start sending to {{ t.name }}?" data-confirm="Context for every enabled customer of {{ t.name }} with a provisioned destination will be delivered to the SIEM." data-confirm-ok="Start sending"{% endif %}>
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="send_enabled" value="{{ 'false' if t.send_enabled else 'true' }}">
+      <button class="{{ 'ghost' if t.send_enabled else 'write' }} sm">{{ "Stop" if t.send_enabled else "Start" }}</button></form></div>
+  </div>
+</section>
+{% endfor %}
+{% else %}<div class="empty">No tenant yet. Connect one below.</div>{% endif %}
+<details class="card" {{ "open" if not tenants or siem_type }}><summary>Connect a tenant</summary>
+<p class="help" style="margin-top:0">Choose the SIEM, give its API endpoint and an API key. MasterBlaster checks them with a read and finds the customers. Nothing is written to the SIEM: platform writes and sending start off.</p>
+<form method="post" action="/admin/tenants" id="add-siem"><input type="hidden" name="csrf" value="{{ csrf }}">
+<div class="grid"><div><label for="siem_type">SIEM</label>
+<select id="siem_type" name="siem_type">{% for c in connectors %}<option value="{{ c }}" {{ "selected" if c == siem_type }}>{{ {"sekoia": "Sekoia", "elastic": "Elastic", "fake": "Fake (testing)"}.get(c, c) }}</option>{% endfor %}</select></div></div>
+{% for c in connectors %}
+<fieldset data-siem="{{ c }}"{{ " hidden" if c != (siem_type or connectors[0]) }}>
+<div class="grid">
+{% for f in schemas[c] if not f.advanced %}<div><label for="f_{{ c }}_{{ f.name }}">{{ f.label }}{{ "" if f.required else " (optional)" }}</label>
+{% if f.kind == "select" %}<select id="f_{{ c }}_{{ f.name }}" name="{{ f.name }}">{% for o in f.options %}<option>{{ o }}</option>{% endfor %}</select>
+{% else %}<input id="f_{{ c }}_{{ f.name }}" name="{{ f.name }}" type="{{ 'password' if f.kind == 'secret' else 'url' if f.kind == 'url' else 'text' }}" {{ "required" if f.required }} autocomplete="off"{% if f.options %} list="dl_{{ c }}_{{ f.name }}" placeholder="{{ f.options[0] }}"{% endif %}>
+{% if f.options %}<datalist id="dl_{{ c }}_{{ f.name }}">{% for o in f.options %}<option value="{{ o }}">{% endfor %}</datalist>{% endif %}{% endif %}
+{% if f.help %}<div class="help">{{ f.help }}</div>{% endif %}</div>{% endfor %}
+</div>
+{% set adv = schemas[c] | selectattr("advanced") | list %}
+{% if adv %}<details><summary>Advanced (optional)</summary><div class="grid">
+<div><label for="f_{{ c }}_name">Connection name</label><input id="f_{{ c }}_name" name="name" placeholder="derived from the endpoint"></div>
+{% for f in adv %}<div><label for="f_{{ c }}_{{ f.name }}">{{ f.label }}</label>
+{% if f.kind == "select" %}<select id="f_{{ c }}_{{ f.name }}" name="{{ f.name }}"><option value="">(default)</option>{% for o in f.options %}<option>{{ o }}</option>{% endfor %}</select>
+{% else %}<input id="f_{{ c }}_{{ f.name }}" name="{{ f.name }}" type="{{ 'password' if f.kind == 'secret' else 'url' if f.kind == 'url' else 'text' }}" autocomplete="off">{% endif %}
+{% if f.help %}<div class="help">{{ f.help }}</div>{% endif %}</div>{% endfor %}
+</div></details>{% endif %}
+</fieldset>{% endfor %}
+<p class="help">The key is encrypted before it is stored.</p>
+<p style="margin:10px 0 0"><button>Connect</button></p></form>
+</details>
+
+<h2 id="partners">MSP partners</h2>
+<section class="card">{% if partners %}<div class="actions" style="margin-bottom:12px">{% for pt in partners %}<span class="tag">{{ pt.name }}</span>{% endfor %}</div>{% endif %}
+<form class="row" method="post" action="/admin/partners"><input type="hidden" name="csrf" value="{{ csrf }}">
+<div><label for="pname">New partner</label><input id="pname" name="name" required></div><button>Add partner</button></form></section>
+
+{% if jobs %}
+<h2 id="schedule">Schedule</h2>
+<details class="card flush"><summary style="padding:14px 20px">{{ jobs | length }} scheduled job{{ "s" if jobs | length != 1 }} · each runs when due; a failing job retries (1, 2, 4, 8, then every 15 minutes)</summary>
+<div class="tablewrap"><table>
+<tr><th>Job</th><th>Customer</th><th>Next run</th><th>Status</th><th>Last success</th><th>Last run</th><th></th></tr>
+{% for j, cname in jobs %}{% set st = (j.status == 'running') %}<tr>
+<td>{{ {"collect": "Collection", "directory": "Directory pull", "publish": "Publishing"}.get(j.kind, j.kind) }}</td>
+<td>{{ cname }}</td>
+<td class="mono" title="{{ j.next_run_at.isoformat(timespec='seconds') }}">{% if j.next_run_at <= now %}due now{% else %}{{ ui.when(j.next_run_at) }}{% endif %}</td>
+<td>{% if j.status == 'running' %}{{ ui.dot("run", "running") }}{% elif j.attempts %}<span title="{{ j.last_error }}">{{ ui.dot("fail", "failing (" ~ j.attempts ~ "×)") }}</span>{% elif j.last_error %}<span title="{{ j.last_error }}">{{ ui.dot("warn", "warnings") }}</span>{% else %}{{ ui.dot("ok", "idle") }}{% endif %}{% if j.resumed %} <span class="muted" title="taken over after a worker stopped">resumed {{ j.resumed }}×</span>{% endif %}</td>
+<td>{{ ui.when(j.last_success_at) }}</td>
+<td class="muted">{% if j.last_result %}{% if j.kind == 'collect' %}{{ (j.last_result.records or {}).values() | sum }} event(s){% if (j.last_result.queries or {}).sol_runs %}, {{ j.last_result.queries.sol_runs }} SIEM quer{{ 'y' if j.last_result.queries.sol_runs == 1 else 'ies' }}{% endif %}{% if (j.last_result.batch or 1) > 1 %} (batch of {{ j.last_result.batch }}){% endif %}{% if j.last_result.more %}, more to read{% endif %}{% elif j.kind == 'publish' %}{{ j.last_result.queued }} queued, {{ j.last_result.delivered }} delivered{% else %}{{ j.last_result.changes }} change(s){% endif %}, {{ j.last_result.seconds or '' }}{% if j.last_result.seconds %} s{% endif %}{% endif %}{% if j.last_error %}<span class="note bad" title="{{ j.last_error }}">{{ j.last_error[:120] }}</span>{% endif %}</td>
+<td>{% if j.status != 'running' %}<form method="post" action="/admin/jobs/{{ j.job_key }}/run"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="ghost sm">Run now</button></form>{% endif %}</td>
+</tr>{% endfor %}
+</table></div></details>
+{% endif %}
+
+<h2 id="import">Import</h2>
+<details class="card"><summary>Upload a CSV export</summary>
+<p class="help" style="margin-top:0">Upload a business-context CSV export: clients, applications, users, systems and notes. Clients are matched to customers by name. Labels are only filled where empty, so curated values are never overwritten, and re-importing the same file changes nothing.</p>
+{% if tenants %}
+<form method="post" action="/admin/import" enctype="multipart/form-data"><input type="hidden" name="csrf" value="{{ csrf }}">
+<div class="grid">
+<div><label for="itenant">Tenant</label><select id="itenant" name="tenant">{% for t in tenants %}<option>{{ t.name }}</option>{% endfor %}</select></div>
+<div><label for="ifile">File (.csv)</label><input id="ifile" name="file" type="file" accept=".csv,text/csv" required></div>
+<div><label for="imap">Name mapping (optional), one per line: client name = customer external id</label><textarea id="imap" name="mapping"></textarea></div>
+</div>
+<p><label class="check"><input type="checkbox" name="apply"> Apply (leave unticked for a dry run)</label></p>
+<p style="margin:0"><button>Run import</button></p></form>
+{% else %}<p class="muted">Add a tenant first.</p>{% endif %}
+</details>
+{% else %}
+<div class="page-head"><div><div class="eb">{{ partners[0].name if partners else "Your organisation" }}</div><h1>Team</h1></div></div>
+{% endif %}
+
+<h2 id="users">People</h2>
+<div class="tablewrap"><table><tr><th>Email</th><th>Role</th><th>Organisation</th><th>Status</th></tr>
+{% for u in users %}<tr><td><strong>{{ u.email }}</strong>{% if u.display_name %}<span class="note">{{ u.display_name }}</span>{% endif %}</td>
+<td><span class="tag">{{ ui.label(u.soc_role or u.partner_role) }}</span></td><td>{{ partner_names.get(u.partner_id, "SOC") }}</td>
+<td>{% if u.id != ctx.user_id %}<form method="post" action="/admin/users/{{ u.id }}" class="actions"><input type="hidden" name="csrf" value="{{ csrf }}">
+<input type="hidden" name="active" value="{{ 'false' if u.is_active else 'true' }}">
+{{ ui.dot("ok", "active") if u.is_active else ui.dot("off", "disabled") }} <button class="ghost sm">{{ "Disable" if u.is_active else "Enable" }}</button></form>{% else %}<span class="muted">you</span>{% endif %}</td></tr>{% endfor %}
+</table></div>
+<details class="card"><summary>Add a person</summary>
+<form method="post" action="/admin/users"><input type="hidden" name="csrf" value="{{ csrf }}"><div class="grid">
+<div><label for="uemail">Email</label><input id="uemail" name="email" type="email" required autocomplete="off"></div>
+<div><label for="uname">Display name (optional)</label><input id="uname" name="display_name"></div>
+<div><label for="upw">Initial password (12+ characters)</label><input id="upw" name="password" type="password" minlength="12" required autocomplete="new-password"></div>
+<div><label for="urole">Role</label><select id="urole" name="role">
+{% if ctx.is_soc %}<optgroup label="SOC (all customers)"><option value="viewer">viewer</option><option value="editor">editor</option><option value="admin">admin</option></optgroup>{% endif %}
+<optgroup label="Partner (own customers)"><option value="partner_viewer">partner viewer</option><option value="partner_editor">partner editor</option><option value="partner_admin">partner admin</option></optgroup></select></div>
+{% if ctx.is_soc %}<div><label for="upartner">Partner (partner roles only)</label><select id="upartner" name="partner_id"><option value="">—</option>
+{% for pt in partners %}<option value="{{ pt.id }}">{{ pt.name }}</option>{% endfor %}</select></div>{% endif %}
+</div><p style="margin:14px 0 0"><button>Add person</button></p></form></details>
+{% endblock %}

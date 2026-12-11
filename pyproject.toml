@@ -1,0 +1,63 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "masterblaster"
+version = "2.0.0.dev0"
+description = "MasterBlaster 2.0: Machine Derived + Business Context for any SIEM"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi==0.167.0",
+    "uvicorn[standard]==0.34.0",
+    "sqlalchemy[asyncio]==2.0.36",
+    "asyncpg==0.30.0",
+    "alembic==1.14.0",
+    "cryptography==51.0.1",
+    "httpx==0.28.1",
+    "pyyaml==6.0.2",
+    "jinja2==3.1.6",
+    "python-multipart==0.0.34",
+    "itsdangerous==2.2.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest==9.2.0",
+    "pytest-asyncio==1.5.0",
+    "ruff==0.8.4",
+]
+
+[tool.setuptools.packages.find]
+include = ["masterblaster*"]
+
+[tool.setuptools.package-data]
+masterblaster = ["schema/*.yml", "normalization/sources/*.yml", "api/templates/*.html", "api/static/*", "machine/demo_data/*.jsonl"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+markers = [
+    "db: needs a PostgreSQL database (MB_TEST_DATABASE_URL)",
+    "elastic: Elastic connector, ON HOLD: skipped unless MB_TEST_ELASTIC_RESUME=1 (live ones also need MB_TEST_ELASTIC_URL)",
+    "sekoia_live: read-only checks against a real Sekoia tenant (MB_TEST_SEKOIA_API_KEY)",
+    "bloodhound_live: the local dev BloodHound CE instance (MB_TEST_BH_URL)",
+]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+extend-exclude = ["build"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S"]
+ignore = ["S101"]   # assert is fine in tests
+
+[tool.ruff.lint.flake8-bugbear]
+# FastAPI declares dependencies and form fields as argument defaults
+extend-immutable-calls = ["fastapi.Depends", "fastapi.Form", "fastapi.Query"]
+
+[tool.ruff.lint.per-file-ignores]
+# test tables get generated names (uuid suffix); nothing user-controlled reaches these queries
+"tests/**" = ["S608", "S105", "S106", "S104"]   # + throwaway passwords that only exist in test databases

@@ -1,0 +1,146 @@
+name: masterblaster2
+
+# Bootstrap secrets are Docker file secrets (create them with: python scripts/init_secrets.py).
+# SIEM credentials are NOT here: they are stored encrypted in the database and managed in the GUI.
+secrets:
+  postgres_password:      { file: ./secrets/postgres_password }   # schema owner: migrations only
+  app_db_password:        { file: ./secrets/app_db_password }     # runtime role masterblaster_app (bound by RLS)
+  app_secret_key:         { file: ./secrets/app_secret_key }
+  encryption_keys:        { file: ./secrets/encryption_keys }
+  elastic_password:       { file: ./secrets/elastic_password }
+  kibana_system_password: { file: ./secrets/kibana_system_password }
+  kibana_encryption_key:  { file: ./secrets/kibana_encryption_key }
+
+x-app: &app
+  build: .
+  image: masterblaster2:latest
+  secrets: [app_db_password, app_secret_key, encryption_keys]   # no owner password at runtime
+  environment:
+    MB_POSTGRES_HOST: db
+    MB_COOKIE_SECURE: "true"
+  restart: unless-stopped
+
+services:
+  db:
+    image: postgres:16-alpine
+    secrets: [postgres_password]
+    environment:
+      POSTGRES_DB: masterblaster
+      POSTGRES_USER: masterblaster
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U masterblaster -d masterblaster"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  migrate:            # one-shot: apply Alembic migrations, then exit
+    <<: *app
+    command: ["alembic", "upgrade", "head"]
+    secrets: [postgres_password, app_db_password]
+    depends_on: { db: { condition: service_healthy } }
+    restart: "no"
+
+  api:
+    <<: *app
+    expose: ["8000"]
+    depends_on: { migrate: { condition: service_completed_successfully } }
+
+  worker:
+    <<: *app
+    command: ["python", "-m", "masterblaster.worker"]
+    depends_on: { migrate: { condition: service_completed_successfully } }
+
+  certgen:            # one-shot: self-signed TLS certificate in ./certs
+    image: masterblaster2:latest
+    build: .
+    user: "0"
+    command: ["python", "scripts/certgen.py"]
+    environment:
+      CERT_HOSTNAMES: ${CERT_HOSTNAMES:-localhost,127.0.0.1}
+      CERT_DIR: /certs
+    volumes: [./certs:/certs]
+    restart: "no"
+
+  proxy:
+    image: nginx:1.27-alpine
+    environment:
+      HTTPS_PORT: ${HTTPS_PORT:-9443}
+    ports:
+      - "${HTTPS_PORT:-9443}:443"
+      - "${HTTP_PORT:-9080}:80"
+    volumes:
+      - ./deploy/nginx/default.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - ./certs:/etc/nginx/certs:ro
+    depends_on:
+      certgen: { condition: service_completed_successfully }
+      api: { condition: service_started }
+    restart: unless-stopped
+
+  # --- Local Elastic test stack:  docker compose --profile elastic up -d -----------------------------------
+  elasticsearch:
+    profiles: [elastic]
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.15.3
+    secrets: [elastic_password]
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "true"
+      xpack.security.http.ssl.enabled: "false"
+      xpack.security.transport.ssl.enabled: "false"
+      xpack.license.self_generated.type: basic
+      ES_JAVA_OPTS: -Xms1g -Xmx1g
+    # ELASTIC_PASSWORD_FILE demands 0600 file permissions, which Compose file secrets can't give per container,
+    # so read the secret here and hand it to the stock entrypoint.
+    command:
+      - sh
+      - -c
+      - export ELASTIC_PASSWORD="$$(cat /run/secrets/elastic_password)" && exec /usr/local/bin/docker-entrypoint.sh eswrapper
+    volumes: [esdata:/usr/share/elasticsearch/data]
+    ports: ["127.0.0.1:9200:9200"]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -s -u elastic:$$(cat /run/secrets/elastic_password) http://localhost:9200/_cluster/health | grep -qE '\"status\":\"(green|yellow)\"'"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+    restart: unless-stopped
+
+  elastic-setup:      # one-shot: set the kibana_system password so Kibana can connect
+    profiles: [elastic]
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.15.3
+    secrets: [elastic_password, kibana_system_password]
+    depends_on: { elasticsearch: { condition: service_healthy } }
+    command:
+      - sh
+      - -c
+      - >
+        curl -sf -u "elastic:$$(cat /run/secrets/elastic_password)" -H 'Content-Type: application/json'
+        -X POST http://elasticsearch:9200/_security/user/kibana_system/_password
+        -d "{\"password\":\"$$(cat /run/secrets/kibana_system_password)\"}" > /dev/null
+        && echo "kibana_system password set"
+    restart: "no"
+
+  kibana:
+    profiles: [elastic]
+    image: docker.elastic.co/kibana/kibana:8.15.3
+    secrets: [kibana_system_password, kibana_encryption_key]
+    environment:
+      ELASTICSEARCH_HOSTS: http://elasticsearch:9200
+      ELASTICSEARCH_USERNAME: kibana_system
+    command:
+      - sh
+      - -c
+      - >
+        export ELASTICSEARCH_PASSWORD="$$(cat /run/secrets/kibana_system_password)"
+        XPACK_ENCRYPTEDSAVEDOBJECTS_ENCRYPTIONKEY="$$(cat /run/secrets/kibana_encryption_key)"
+        XPACK_SECURITY_ENCRYPTIONKEY="$$(cat /run/secrets/kibana_encryption_key)"
+        XPACK_REPORTING_ENCRYPTIONKEY="$$(cat /run/secrets/kibana_encryption_key)"
+        && exec /usr/local/bin/kibana-docker
+    ports: ["127.0.0.1:5601:5601"]
+    depends_on: { elastic-setup: { condition: service_completed_successfully } }
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  esdata:

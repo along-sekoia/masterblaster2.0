@@ -1,0 +1,102 @@
+{% extends "base.html" %}{% import "_ui.html" as ui %}
+{% set nav = "customers" %}{% set customer_tab = "alerts" %}
+{% block title %}{{ a.alert.short_id }} · MasterBlaster 2.0{% endblock %}{% block crumbs %}<span class="sep">/</span><a href="/customers/{{ customer.id }}?tab=alerts">Alerts</a><span class="sep">/</span><span class="here">{{ a.alert.short_id }}</span>{% endblock %}{% block body %}
+<div class="page-head">
+  <div>
+    <div class="eb">Alert <span class="mono">{{ a.alert.short_id }}</span></div>
+    <h1>{{ a.alert.rule or a.alert.title }}</h1>
+    <div class="meta">
+      {{ ui.urgency(a.alert.urgency, a.alert.urgency_label) }}
+      <span>Created {{ ui.when(a.alert.created_at) }}</span><span>·</span>
+      <span>{{ a.alert.events or 0 }} event{{ "s" if a.alert.events != 1 }}</span>
+      {% if a.alert.status %}<span>·</span><span>Status: {{ a.alert.status }}</span>{% endif %}
+    </div>
+  </div>
+</div>
+
+{% set chip = {"benign": ("match", "Points to benign"), "raises_severity": ("gap", "Raises severity"), "mixed": ("gap", "Mixed reading"), "no_context": ("none", "No context")}[a.lean] %}
+<div class="split">
+<div class="primary">
+
+<section class="reading lean-{{ a.lean }}" aria-labelledby="reading-title">
+  <div class="verdict">
+    <div class="actions">{{ ui.fit(chip[0], chip[1]) }}<strong id="reading-title">{{ lean_text[a.lean] }}.</strong></div>
+    <span class="muted" style="font-size:12.5px">A reading of context, not a verdict · as of {{ a.judged_at | utc }} UTC</span>
+  </div>
+  {% if a.supports_benign or a.raises_severity %}
+  <div class="evidence">
+    <div class="benign"><span class="eb" style="color:var(--accent)">Points to benign · {{ a.supports_benign | length }}</span>
+      {% if a.supports_benign %}<ul>{% for x in a.supports_benign %}<li>{{ x }}</li>{% endfor %}</ul>{% else %}<span class="muted">Nothing.</span>{% endif %}</div>
+    <div class="raises"><span class="eb" style="color:var(--gap)">Raises severity · {{ a.raises_severity | length }}</span>
+      {% if a.raises_severity %}<ul>{% for x in a.raises_severity %}<li>{{ x }}</li>{% endfor %}</ul>{% else %}<span class="muted">Nothing.</span>{% endif %}</div>
+  </div>
+  {% endif %}
+</section>
+
+{% if a.access %}
+<h2>Is this account expected on this host?</h2>
+{% set by_name = {} %}{% for s in a.hosts + a.accounts %}{% set _ = by_name.update({s.name: s}) %}{% endfor %}
+{% for x in a.access %}
+{% set who = by_name.get(x.who) %}{% set on = by_name.get(x.on) %}
+<div class="path">
+  <div class="node"><span class="eb">Account</span>
+    {% if who and who.known %}<a class="name" href="/entities/identity/{{ who.id }}">{{ x.who }}</a>{% else %}<span class="name">{{ x.who }}</span>{% endif %}
+    <div class="actions">{% if who and who.known %}{{ ui.crit(who.criticality) }}{% if who.labels and who.labels.identity_type %}<span class="tag">{{ ui.label(who.labels.identity_type) }}</span>{% endif %}{% endif %}</div></div>
+  <div class="edge {{ '' if x.expected else 'gap' }}"><span>{{ x.reason }}</span><div class="line" aria-hidden="true"></div>{{ ui.expected(x.expected, x.reason) }}</div>
+  <div class="node"><span class="eb">Host</span>
+    {% if on and on.known %}<a class="name" href="/entities/host/{{ on.id }}">{{ x.on }}</a>{% else %}<span class="name">{{ x.on }}</span>{% endif %}
+    <div class="actions">{% if on and on.known %}{{ ui.crit(on.criticality) }}{% if on.labels and on.labels.asset_role %}<span class="tag">{{ ui.label(on.labels.asset_role) }}</span>{% endif %}{% endif %}</div></div>
+</div>
+{% endfor %}
+{% endif %}
+
+{% macro subjects(title, rows, etype, none_text) %}
+<section class="card flush">
+  <div class="card-head"><h2>{{ title }}</h2><span class="muted">{{ rows | length }}</span></div>
+  {% if rows %}<div class="tablewrap"><table>
+  <tr><th>{{ "Host" if etype == "host" else "Account" }}</th><th>Criticality</th><th>Business context</th><th>Groups</th></tr>
+  {% for s in rows %}
+  <tr><td>{% if s.known %}<a href="/entities/{{ etype }}/{{ s.id }}"><strong>{{ s.name }}</strong></a>{% if s.name != s.value %}<span class="note mono">{{ s.value }}</span>{% endif %}
+      {% else %}{{ s.value }}<span class="note">unknown to MasterBlaster</span>{% endif %}</td>
+    <td>{% if s.known %}{{ ui.crit(s.criticality) }}{% else %}<span class="muted">—</span>{% endif %}</td>
+    <td>{% for k, val in (s.labels or {}).items() if k not in ("criticality", "notes") %}<div><span class="muted">{{ ui.label(k) }}:</span> {{ ui.label(val | join(", ") if val is not string else val) }}</div>{% endfor %}
+      {% if s.labels and s.labels.notes %}<div class="note">{{ s.labels.notes }}</div>{% endif %}
+      {% if not s.labels %}<span class="muted">—</span>{% endif %}</td>
+    <td>{% if s.groups %}<div class="actions">{% for g in s.groups[:6] %}<span class="tag {{ 'priv' if g in (s.privileged_groups or []) }}">{{ g.split("@")[0] }}</span>{% endfor %}{% if s.groups | length > 6 %}<span class="muted">+{{ s.groups | length - 6 }}</span>{% endif %}</div>{% else %}<span class="muted">—</span>{% endif %}</td></tr>
+  {% endfor %}</table></div>
+  {% else %}<div class="card-body muted">{{ none_text }}</div>{% endif %}
+</section>
+{% endmacro %}
+{{ subjects("Hosts", a.hosts, "host", "The alert's events name no host.") }}
+{{ subjects("Accounts", a.accounts, "identity", "The alert's events name no account.") }}
+
+{% if a.applications %}
+<section class="card"><h2>Processes</h2>
+  <div class="actions" style="margin-bottom:8px">{% for p in a.applications %}
+    <span class="tag">{% if p.known %}<a href="/entities/application/{{ p.id }}">{{ p.name }}</a>{% else %}{{ p.value }}{% endif %}
+    {% if p.labels and p.labels.trust %}<span class="pill sm {{ 'fit-gap' if p.labels.trust == 'prohibited' else 'fit-match' }}">{{ ui.label(p.labels.trust) }}</span>{% endif %}</span>{% endfor %}</div>
+  {% for p in a.applications if p.labels and p.labels.notes %}<div class="note">{{ p.name }}: {{ p.labels.notes }}</div>{% endfor %}
+  {% if a.alert.command_lines %}<div class="eb" style="margin-top:12px">Command line{{ "s" if a.alert.command_lines | length > 1 }}</div>
+  {% for c in a.alert.command_lines[:5] %}<pre class="mono">{{ c }}</pre>{% endfor %}{% endif %}
+</section>
+{% endif %}
+</div>
+
+<aside class="aside">
+  <section class="card"><h2>Time-bound context active at the time</h2>
+  {% if a.context %}<ul class="timeline">
+  {% for c in a.context %}<li style="grid-template-columns:1fr"><div><span class="pill sm s-active">{{ ui.label(c.kind) }}</span> <strong>{{ c.title }}</strong>
+    <span class="note">{{ (c.valid_from or "…")[:10] }} → {{ (c.valid_until or "…")[:10] }}</span>{% if c.body %}<span class="note">{{ c.body }}</span>{% endif %}</div></li>{% endfor %}</ul>
+  {% else %}<p class="muted" style="margin:0">None covers these hosts or accounts.</p>{% endif %}
+  </section>
+
+  {% if a.posture_changes %}
+  <section class="card"><h2>Recent directory changes on them</h2>
+  <ul class="timeline">{% for c in a.posture_changes %}<li style="grid-template-columns:1fr"><div>{{ ui.severity(c.severity_hint, True) }} {{ c.guidance }}<span class="note">{{ ui.when(c.detected_at) }}</span></div></li>{% endfor %}</ul>
+  </section>
+  {% endif %}
+
+  {% if a.alert.ips %}<section class="card"><h2>Addresses</h2><div class="actions">{% for ip in a.alert.ips[:12] %}<span class="tag mono">{{ ip }}</span>{% endfor %}</div></section>{% endif %}
+</aside>
+</div>
+{% endblock %}

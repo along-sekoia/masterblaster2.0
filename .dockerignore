@@ -1,0 +1,15 @@
+.git/
+secrets/
+certs/
+docs/*
+!docs/IDENTITY_SCHEMA.md
+!docs/HOST_SCHEMA.md
+!docs/ALERT_SCHEMA.md
+!docs/POSTURE_SCHEMA.md
+.env
+.env.*
+.scan-denylist.txt
+__pycache__/
+.pytest_cache/
+build/
+*.egg-info/

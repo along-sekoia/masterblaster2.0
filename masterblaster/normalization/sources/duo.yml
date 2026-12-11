@@ -1,0 +1,26 @@
+# Cisco Duo authentication log.
+# DRAFT (2026-11-22): written from Sekoia's "Cisco Duo Security" intake format definition, not yet checked against
+# real events. Known gap in what Sekoia normalizes: the Duo factor (push, phone call, SMS, passcode) and the protected
+# application are not mapped to any field, so the MFA method and the application stay unknown.
+source: duo
+title: Cisco Duo authentication log
+platform: duo
+
+siems:
+  sekoia:                                   # intake format "Cisco Duo Security"
+    status: draft
+    collect_with: sign_in
+    dialects: ["cisco duo security"]   # its intake dialect: one count answers presence for all sources
+    recognize:
+      all:
+        - {field: sekoiaio.intake.dialect, eq: cisco duo security}
+        - {field: event.dataset, eq: auth_log}
+    raw_terms:
+      - 'event.dataset:"auth_log"'
+    records:
+      sign_in:
+        fields:
+          identity: {from: [user.email, user.name, user.id]}
+          sign_in_type: interactive
+          country: {from: [source.geo.country_iso_code, source.geo.country_name], transform: country}
+          device_name: {from: host.name}

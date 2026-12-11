@@ -1,0 +1,134 @@
+# MasterBlaster canonical identity schema (docs/IDENTITY_SCHEMA.md).
+#
+# Every identity source (Entra ID, Office 365, Okta, Google Workspace, Duo, ...) is normalized into these records
+# before MasterBlaster aggregates anything. Aggregation, profiles, alerts and the SIEM context read ONLY these fields,
+# never a vendor field. A source is supported when a mapping (masterblaster/normalization/sources/*.yml) fills them, or
+# when it posts records already in this shape (the `masterblaster` source: masterblaster.identity.* fields).
+#
+# Field properties
+#   type      string | ip | country | timestamp | bool | enum (with `values`)
+#   required  the record is dropped without it
+#   role      dimension: grouped and counted (what "typical" means for an identity)
+#             state:     (none in v1: per-sign-in details such as MFA stay in the SIEM, 2026-11-22)
+#             detail:    carried with the record, not aggregated
+#   facts     where MasterBlaster stores it (tables in masterblaster/machine/models.py)
+#   internal  the key in MasterBlaster's internal record when it differs from the public name
+#
+# Record property
+#   collect   summary (default): grouped and counted by the SIEM (high-volume activity: sign-ins, methods, risk)
+#             events: read one by one (a change log where every event matters: membership, consent)
+#
+# Unknown is not false: a source that cannot tell leaves a field empty (null), and calculations count only sources
+# that report it (docs/IDENTITY_SCHEMA.md, "Coverage").
+
+version: 1
+
+identity_types: [email, upn, sam, domain_sam, sid, entra_object_id, object_id]
+platforms: [entra_id, okta, google_workspace, duo, other]
+mfa_strengths: [phishing_resistant, adequate, weak]
+risk_levels: [none, low, medium, high]
+
+records:
+  sign_in:
+    description: One authentication of an identity to an identity provider or an application.
+    fields:
+      identity:            {type: string, required: true, role: dimension, internal: identity_alias,
+                            description: "Who: email or UPN preferred; else username or object id"}
+      identity_type:       {type: enum, values_from: identity_types, role: dimension, internal: identity_alias_type,
+                            description: "Kind of identity value; derived from the value when the source does not say"}
+      display_name:        {type: string, role: dimension, description: Person or account display name}
+      platform:            {type: enum, values_from: platforms, required: true, role: dimension,
+                            facts: identity_platform_seen, description: Identity provider that authenticated}
+      sign_in_type:        {type: enum, values: [interactive, non_interactive, service_principal, managed_identity],
+                            role: dimension, internal: stream, description: "Who drove it: a person, a token refresh, a workload"}
+      timestamp:           {type: timestamp, required: true, role: dimension, description: When (UTC)}
+      country:             {type: country, role: dimension, facts: identity_asn_seen,
+                            description: "ISO 3166-1 alpha-2 country of the source address"}
+      asn:                 {type: string, role: dimension, facts: identity_asn_seen, description: Autonomous system of the source address}
+      asn_type:            {type: enum, values: [isp, hosting, mobile, business, education, government, unknown],
+                            role: dimension, facts: identity_asn_seen, description: Kind of network}
+      user_agent:          {type: string, role: dimension, facts: identity_ua_seen, description: Raw user agent}
+      app_id:              {type: string, role: dimension, facts: identity_app_seen, description: Application signed in to (id)}
+      app_name:            {type: string, role: dimension, facts: identity_app_seen, description: Application signed in to (name)}
+      device_id:           {type: string, role: dimension, facts: identity_device_seen, description: Registered device id}
+      device_name:         {type: string, role: dimension, facts: host_user_seen, description: Device host name (links the identity to a host)}
+
+  auth_method:
+    description: An identity used (or registered) an authentication method, outside a counted sign-in (e.g. an MFA verification event).
+    fields:
+      identity:            {type: string, required: true, role: dimension, internal: identity_alias}
+      identity_type:       {type: enum, values_from: identity_types, role: dimension, internal: identity_alias_type}
+      method:              {type: string, required: true, role: dimension, facts: identity_authmethod,
+                            description: "Factor (push, totp, sms, voice, fido2, password, ...)"}
+      strength:            {type: enum, values_from: mfa_strengths, role: dimension, facts: identity_authmethod}
+      timestamp:           {type: timestamp, required: true, role: dimension}
+
+  risk:
+    description: An identity-protection risk detection about an identity.
+    fields:
+      identity:            {type: string, required: true, role: dimension, internal: identity_alias}
+      risk_type:           {type: string, required: true, role: dimension, facts: identity_risk,
+                            description: "Detection kind (impossibleTravel, leakedCredentials, anonymizedIPAddress, ...)"}
+      level:               {type: enum, values_from: risk_levels, role: dimension, facts: identity_risk}
+      state:               {type: string, role: dimension, facts: identity_risk,
+                            description: "atRisk, confirmedCompromised, remediated, dismissed, confirmedSafe, ..."}
+      detail:              {type: string, role: dimension, facts: identity_risk}
+      timing:              {type: enum, values: [realtime, offline], role: dimension, facts: identity_risk}
+      ip_address:          {type: ip, role: dimension, facts: identity_risk}
+      country:             {type: country, role: dimension, facts: identity_risk}
+      timestamp:           {type: timestamp, required: true, role: dimension}
+
+  group_membership:
+    description: An identity was added to or removed from a group (directory audit log).
+    collect: events
+    fields:
+      identity:            {type: string, required: true, role: dimension, internal: identity_alias,
+                            description: The member added or removed}
+      identity_type:       {type: enum, values_from: identity_types, role: dimension, internal: identity_alias_type}
+      group_id:            {type: string, role: dimension, facts: identity_group_change, description: Group object id}
+      group_name:          {type: string, role: dimension, facts: identity_group_change, description: Group display name}
+      change:              {type: enum, values: [added, removed], required: true, role: dimension,
+                            facts: identity_group_change}
+      actor:               {type: string, role: dimension, facts: identity_group_change,
+                            description: Who made the change}
+      timestamp:           {type: timestamp, required: true, role: dimension}
+
+  app_consent:
+    description: An identity granted an application permissions (OAuth consent).
+    collect: events
+    fields:
+      identity:            {type: string, required: true, role: dimension, internal: identity_alias,
+                            description: Who consented}
+      identity_type:       {type: enum, values_from: identity_types, role: dimension, internal: identity_alias_type}
+      app_id:              {type: string, required: true, role: dimension, facts: oauth_grant,
+                            description: Application (client) id, else its service principal id}
+      app_name:            {type: string, role: dimension, description: Application name}
+      service_principal_id: {type: string, role: dimension, facts: oauth_grant, internal: sp_id,
+                            description: The application's service principal in the tenant}
+      permissions:         {type: string, role: dimension, facts: oauth_grant,
+                            description: "Granted permissions, space separated (e.g. Mail.Read offline_access)"}
+      admin_consent:       {type: bool, role: dimension, facts: oauth_grant,
+                            description: "Granted for every user of the tenant (admin consent) rather than for one"}
+      app_only:            {type: bool, role: dimension, description: Application permissions (no signed-in user)}
+      timestamp:           {type: timestamp, required: true, role: dimension}
+
+  account_change:
+    description: An account was created, deleted, updated, enabled / disabled, or its password changed or reset.
+    collect: events
+    fields:
+      identity:            {type: string, required: true, role: dimension, internal: identity_alias,
+                            description: The account changed}
+      identity_type:       {type: enum, values_from: identity_types, role: dimension, internal: identity_alias_type}
+      change:              {type: enum, values: [created, deleted, updated, password_changed, password_reset, enabled,
+                                                 disabled], required: true, role: dimension,
+                            facts: identity_account_change}
+      properties:          {type: string, role: dimension, facts: identity_account_change,
+                            description: "Names of the properties changed, comma separated (values are not kept)"}
+      account_enabled:     {type: bool, role: dimension, facts: identity_account_change,
+                            description: The account's enabled state after the change, when the change reports it}
+      actor:               {type: string, role: dimension, facts: identity_account_change,
+                            description: Who made the change}
+      timestamp:           {type: timestamp, required: true, role: dimension}
+
+# Not in v1 (no calculation uses them yet): sign-in outcome / failure reason, session id, token type, the VALUES of
+# changed account properties (names only: values can be personal data, e.g. phone numbers).

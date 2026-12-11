@@ -1,0 +1,126 @@
+# MasterBlaster canonical posture schema (docs/POSTURE_SCHEMA.md): the CURRENT STATE of the directory (Active
+# Directory, Entra ID, Azure RBAC), as facts. Each directory pull is a set of these facts; MasterBlaster diffs
+# successive pulls into posture changes, judges them against Business Context and publishes them (POSTURE_CHANGES.md).
+#
+# Same rules as identity.yml, loaded with it as one schema. Directory sources are APIs over a graph (BloodHound CE /
+# Enterprise today), not events through the SIEM: each source is an adapter (masterblaster/sources/directory.py
+# registry) whose pull returns these records; snapshots, diffs, severity, guardrails and publishing read ONLY these
+# fields. Every fact is a relation: `subject` -> `object` (object empty for per-principal facts).
+
+version: 1
+
+principal_types: [host, identity, group, other]
+directory_flags: [domain_controller, tier_zero, unconstrained_delegation, admin_count, kerberoastable, asrep_roastable]
+
+records:
+  principal:
+    description: A directory principal (host or identity) and its state.
+    fields:
+      subject:             {type: string, required: true, role: dimension, description: "Name (host FQDN, user UPN / name)"}
+      subject_type:        {type: enum, values_from: principal_types, required: true, role: dimension}
+      created:             {type: timestamp, role: dimension, description: "When the directory created it (object_created)"}
+      enabled:             {type: bool, role: dimension}
+      tier_zero:           {type: bool, role: dimension, description: The source marks it Tier Zero (hosts)}
+      privileged:          {type: bool, role: dimension, description: "adminCount or Tier Zero (identities)"}
+      password_set:        {type: timestamp, role: dimension, description: "Last password set (password_reset_privileged)"}
+      sam:                 {type: string, role: dimension, description: sAMAccountName (links the Windows form of an account)}
+      domain:              {type: string, role: dimension}
+      upn:                 {type: string, role: dimension, description: userPrincipalName (links the directory form)}
+
+  flag:
+    description: A security-relevant property a principal has (absent = it does not).
+    fields:
+      subject:             {type: string, required: true, role: dimension}
+      subject_type:        {type: enum, values_from: principal_types, required: true, role: dimension}
+      object:              {type: enum, values_from: directory_flags, required: true, role: dimension, description: The flag}
+
+  controls:
+    description: "subject can control object: resolved controllers (GenericAll, WriteDacl, ... resolved by the source)."
+    fields:
+      subject:             {type: string, required: true, role: dimension, description: The controller}
+      subject_type:        {type: enum, values_from: principal_types, role: dimension}
+      object:              {type: string, required: true, role: dimension, description: The controlled object}
+      object_type:         {type: enum, values_from: principal_types, role: dimension}
+      tier_zero:           {type: bool, role: dimension, internal: tier0, description: The object is Tier Zero}
+
+  member_of:
+    description: Effective (nested-resolved) member of a privileged / Tier Zero group.
+    fields:
+      subject:             {type: string, required: true, role: dimension, description: The member}
+      subject_type:        {type: enum, values_from: principal_types, role: dimension}
+      object:              {type: string, required: true, role: dimension, description: The privileged group}
+      object_type:         {type: enum, values_from: principal_types, role: dimension}
+      tier_zero:           {type: bool, role: dimension, internal: tier0}
+
+  group_member:
+    description: Member of an ordinary AD group (catch-all groups such as Domain Users left out), nesting resolved.
+    fields:
+      subject:             {type: string, required: true, role: dimension}
+      subject_type:        {type: enum, values_from: principal_types, role: dimension}
+      object:              {type: string, required: true, role: dimension, description: The group}
+      object_type:         {type: enum, values_from: principal_types, role: dimension}
+      direct:              {type: bool, role: dimension, description: Direct member (not only through a nested group)}
+
+  admin_to:
+    description: An identity has local admin rights on a host.
+    fields:
+      subject:             {type: string, required: true, role: dimension}
+      subject_type:        {type: enum, values_from: principal_types, role: dimension}
+      object:              {type: string, required: true, role: dimension, description: The host}
+      object_type:         {type: enum, values_from: principal_types, role: dimension}
+
+  entra_role:
+    description: An Entra ID directory role assigned to an identity.
+    fields:
+      subject:             {type: string, required: true, role: dimension, description: The user (UPN)}
+      subject_type:        {type: enum, values_from: principal_types, role: dimension}
+      object:              {type: string, required: true, role: dimension, description: The role (display name)}
+      object_type:         {type: enum, values_from: principal_types, role: dimension}
+      tier_zero:           {type: bool, role: dimension, internal: tier0, description: A privileged role}
+      assignment:          {type: enum, values: [active, eligible], role: dimension, description: "PIM: active (default) or eligible"}
+
+  entra_group_member:
+    description: Member of an Entra ID group, nesting resolved.
+    fields:
+      subject:             {type: string, required: true, role: dimension}
+      subject_type:        {type: enum, values_from: principal_types, role: dimension}
+      object:              {type: string, required: true, role: dimension, description: The group}
+      object_type:         {type: enum, values_from: principal_types, role: dimension}
+      direct:              {type: bool, role: dimension}
+      tier_zero:           {type: bool, role: dimension, internal: tier0, description: Tier Zero / role-assignable group}
+
+  owns:
+    description: Owner of an Entra app registration, service principal or group.
+    fields:
+      subject:             {type: string, required: true, role: dimension}
+      subject_type:        {type: enum, values_from: principal_types, role: dimension}
+      object:              {type: string, required: true, role: dimension}
+      object_type:         {type: enum, values_from: principal_types, role: dimension}
+      target_kind:         {type: string, role: dimension, description: "app | serviceprincipal | group"}
+      right:               {type: string, role: dimension, description: "The relation as the source names it (Owns)"}
+      tier_zero:           {type: bool, role: dimension, internal: tier0}
+
+  app_role:
+    description: A service principal holds an Entra directory role.
+    fields:
+      subject:             {type: string, required: true, role: dimension, description: The service principal}
+      subject_type:        {type: enum, values_from: principal_types, role: dimension}
+      object:              {type: string, required: true, role: dimension, description: The role}
+      object_type:         {type: enum, values_from: principal_types, role: dimension}
+      target_kind:         {type: string, role: dimension}
+      right:               {type: string, role: dimension}
+      tier_zero:           {type: bool, role: dimension, internal: tier0}
+
+  azure_control:
+    description: Azure RBAC control (Owner / User Access Administrator) over a management group, subscription or resource.
+    fields:
+      subject:             {type: string, required: true, role: dimension}
+      subject_type:        {type: enum, values_from: principal_types, role: dimension}
+      object:              {type: string, required: true, role: dimension, description: The scope controlled}
+      object_type:         {type: enum, values_from: principal_types, role: dimension}
+      target_kind:         {type: string, role: dimension, description: "managementgroup | subscription | resourcegroup | keyvault | ..."}
+      right:               {type: string, role: dimension, description: "Owner | UserAccessAdministrator"}
+      tier_zero:           {type: bool, role: dimension, internal: tier0,
+                            description: Management groups, subscriptions and the tenant are Tier Zero}
+
+# Not in v1: ADCS template findings (adcs_vulnerable_template), trusts, GPO links, session data.

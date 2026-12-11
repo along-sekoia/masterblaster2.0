@@ -1,0 +1,2 @@
+{"app_id": "app-deploy-automation", "sp_id": "sp-deploy-automation", "scopes": ["Mail.Read", "Files.ReadWrite.All"], "consent_type": "AdminConsent", "granted_by": "admin_bob@corp.local", "timestamp": "2026-08-20T15:49:33.940614+00:00"}
+{"app_id": "app-third-party-crm", "sp_id": "sp-third-party-crm", "scopes": ["User.Read", "Mail.Send"], "consent_type": "UserConsent", "granted_by": "jdoe@corp.local", "timestamp": "2026-08-29T15:49:33.940614+00:00"}

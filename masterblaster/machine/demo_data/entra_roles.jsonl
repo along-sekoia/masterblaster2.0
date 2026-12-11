@@ -1,0 +1,3 @@
+{"identity_alias": "admin_bob@corp.local", "identity_alias_type": "upn", "role_name": "Global Administrator", "assignment_type": "active", "timestamp": "2026-09-18T15:49:33.940614+00:00"}
+{"identity_alias": "admin_carol@corp.local", "identity_alias_type": "upn", "role_name": "Security Administrator", "assignment_type": "active", "timestamp": "2026-09-18T15:49:33.940614+00:00"}
+{"identity_alias": "asmith@corp.local", "identity_alias_type": "upn", "role_name": "Exchange Administrator", "assignment_type": "eligible", "timestamp": "2026-09-18T15:49:33.940614+00:00"}

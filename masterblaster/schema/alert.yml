@@ -1,0 +1,46 @@
+# MasterBlaster canonical alert schema (docs/ALERT_SCHEMA.md): the SIEM's own alerts, read on the context loop and
+# linked into blast radius through the assets they name.
+#
+# Same rules as identity.yml / host.yml, loaded with them as one schema. A SIEM's alert API objects are normalized
+# into these records by a mapping file (masterblaster/normalization/sources/siem_alerts.yml, one block per SIEM); alert
+# collection, links, blast radius and profiles read ONLY these fields. Alerts are read from the SIEM's alert API,
+# not from events: each API object is flattened to dotted keys (urgency.value, status.name) before mapping.
+
+version: 1
+
+alert_states: [open, closed]
+asset_types: [host, account, other]
+
+records:
+  alert:
+    description: One alert of the SIEM, as it stands now (status and urgency follow the SIEM).
+    stream: alert
+    collect: events
+    fields:
+      alert_id:            {type: string, required: true, role: dimension, internal: id, description: The SIEM's alert id}
+      short_id:            {type: string, role: dimension, description: "Short id analysts quote (Sekoia: ALxxxx)"}
+      title:               {type: string, role: dimension, description: Alert title}
+      rule:                {type: string, role: dimension, description: Detection rule name}
+      urgency:             {type: int, range: [0, 100], role: dimension,
+                            description: "Urgency 0-100 (75 and above count as high)"}
+      state:               {type: enum, values_from: alert_states, required: true, role: dimension,
+                            description: "open (being worked or not yet) | closed (closed, rejected, false positive, ...)"}
+      status:              {type: string, role: detail, description: "The SIEM's own status label (Pending, Acknowledged, Closed, ...)"}
+      created_at:          {type: timestamp, role: dimension, description: When the alert was raised}
+      updated_at:          {type: timestamp, role: dimension, description: Last change (status changes included)}
+      last_seen:           {type: timestamp, role: dimension, description: Last event that fed it}
+      asset_ids:           {type: list, role: dimension, internal: assets,
+                            description: "The SIEM assets (hosts, accounts) it involves: resolved to MasterBlaster entities through alert_asset"}
+
+  alert_asset:
+    description: One asset an alert names, as the SIEM describes it; resolved once to a MasterBlaster host or identity.
+    stream: alert
+    collect: events
+    fields:
+      asset_id:            {type: string, required: true, role: dimension, internal: id}
+      name:                {type: string, role: dimension, description: "Host name, or an account's user / display name"}
+      asset_type:          {type: enum, values_from: asset_types, role: dimension, internal: type}
+      identifiers:         {type: list, role: dimension, internal: ids,
+                            description: "Its other identifiers (EDR agent ids, emails, ...): tried when the name does not resolve"}
+
+# Not in v1: the events behind an alert (read on demand by the alert view), comments, cases, MITRE techniques.

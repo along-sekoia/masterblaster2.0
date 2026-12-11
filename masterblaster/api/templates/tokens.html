@@ -1,0 +1,16 @@
+{% extends "base.html" %}{% import "_ui.html" as ui %}
+{% set nav = "tokens" %}
+{% block title %}API tokens · MasterBlaster 2.0{% endblock %}{% block crumbs %}<span class="sep">/</span><span class="here">API tokens</span>{% endblock %}{% block body %}
+<div class="page-head"><div><div class="eb">Your access</div><h1>API tokens</h1>
+<p class="sub" style="margin:6px 0 0">Tokens for the <a href="/api/docs">REST API</a>. A token has exactly your access. Send it as <span class="mono">Authorization: Bearer &lt;token&gt;</span>.</p></div></div>
+{% if new_token %}<div class="flash ok">New token (shown only once, copy it now):<pre class="mono" id="new-token" style="word-break:break-all;margin:8px 0">{{ new_token }}</pre><button class="ghost sm" type="button" data-copy="new-token">Copy</button></div>{% endif %}
+<section class="card"><form class="row" method="post" action="/tokens"><input type="hidden" name="csrf" value="{{ csrf }}">
+<div><label for="name">Name (what uses this token)</label><input id="name" name="name" required maxlength="200"></div><button>Create token</button></form></section>
+{% if rows %}
+<div class="tablewrap"><table><tr><th>Name</th><th>Starts with</th><th>Created</th><th>Last used</th><th></th></tr>
+{% for t in rows %}<tr><td><strong>{{ t.name }}</strong></td><td class="mono">{{ t.prefix }}…</td><td>{{ ui.when(t.created_at) }}</td>
+<td>{{ ui.when(t.last_used_at) }}</td>
+<td>{% if t.revoked %}{{ ui.dot("off", "revoked") }}{% else %}<form method="post" action="/tokens/{{ t.id }}/revoke" data-confirm="Revoke this token? Anything using it stops working." data-confirm-danger data-confirm-ok="Revoke">
+<input type="hidden" name="csrf" value="{{ csrf }}"><button class="danger sm">Revoke</button></form>{% endif %}</td></tr>{% endfor %}
+</table></div>{% endif %}
+{% endblock %}

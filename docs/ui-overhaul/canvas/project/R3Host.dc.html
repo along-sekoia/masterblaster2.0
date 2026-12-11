@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Host context</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/sekoia/tokens.css">
+<link rel="stylesheet" href="ds/sekoia/components/bundle.css">
+<script src="ds/sekoia/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#0051df}a:hover{color:#04286a}
+.sw:hover{background:#f0f3f6}
+</style>
+</helmet>
+<div style="min-height: 1180px; display: flex; background: var(--white); color: var(--ink); font-family: var(--font-body); font-size: 14px;">
+  <div style="flex: 0 0 auto; display: flex; align-items: stretch; background: #f7f7f7; border-right: 1px solid #eceef0;">
+    <dc-import name="R3Nav" collapsed="{{collapsed}}" active="hosts" hint-size="232px,1180px"></dc-import>
+  </div>
+
+  <div style="flex: 1 1 560px; min-width: 0;">
+    <header style="position: relative; display: flex; align-items: center; gap: var(--space-xs); height: 56px; padding: 0 var(--space-xl); border-bottom: 1px solid var(--grey-100); font-size: 13.5px;">
+      <button class="sw" onClick="{{toggleSwitcher}}" aria-haspopup="dialog" aria-expanded="{{switcherAttr}}" style="display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 8px; margin-left: -8px; border: 0; border-radius: var(--radius-sm); background: none; font: 500 13.5px var(--font-body); color: var(--ink-muted); cursor: pointer;">Mercator Conseil<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m7 15 5 5 5-5M7 9l5-5 5 5"/></svg></button>
+      <span style="color: var(--grey-300);">/</span>
+      <a href="R3Hosts.dc.html" style="color: var(--ink-muted); text-decoration: none;">Hosts</a>
+      <span style="color: var(--grey-300);">/</span>
+      <span style="font-weight: 600;">dc01.mercator.local</span>
+      <span style="margin-left: auto; display: inline-flex; align-items: center; gap: 6px; font-family: var(--font-eyebrow); font-weight: 600; font-size: 11px; letter-spacing: .05em; text-transform: uppercase; color: var(--warning-700);"><span style="width: 7px; height: 7px; border-radius: 50%; background: var(--warning-400);"></span>Live writes on</span>
+
+      <sc-if value="{{switcher}}" hint-placeholder-val="{{false}}">
+        <div role="dialog" aria-label="Switch customer" style="position: absolute; top: 48px; left: 24px; z-index: 10; width: 340px; background: var(--white); border: 1px solid var(--border); border-radius: var(--radius-md); box-shadow: var(--shadow-xl); overflow: hidden;">
+          <div style="display: flex; align-items: center; gap: var(--space-xs); padding: 0 var(--space-m); height: 48px; border-bottom: 1px solid var(--grey-100);">
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#6f7376" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            <input aria-label="Find a customer" placeholder="Find a customer" style="flex: 1; border: 0; outline: none; font: 400 14px var(--font-body);">
+          </div>
+          <div class="sk-eyebrow" style="font-size: 11px; color: var(--ink-muted); padding: var(--space-s) var(--space-m) var(--space-xxs);">Recent</div>
+          <div style="display: flex; justify-content: space-between; padding: 9px var(--space-m); background: var(--grey-100); font-weight: 600;"><span>Mercator Conseil</span><span style="color: var(--ink-muted); font-weight: 400;">current</span></div>
+          <div class="sw" style="display: flex; justify-content: space-between; padding: 9px var(--space-m);"><span>Allsafe</span><span style="font-size: 12px; color: var(--warning-700);">4 need you</span></div>
+          <div class="sw" style="display: flex; justify-content: space-between; padding: 9px var(--space-m);"><span>Northwind</span></div>
+          <div class="sw" style="display: flex; justify-content: space-between; padding: 9px var(--space-m);"><span>Wraith Corp</span><span style="font-size: 12px; color: var(--error-700);">sync failing</span></div>
+          <div style="display: flex; justify-content: space-between; padding: var(--space-s) var(--space-m); border-top: 1px solid var(--grey-100); font-size: 13px;"><a href="#" style="text-decoration: none;">All 18 customers</a><span style="color: var(--ink-muted);">Ctrl Shift C</span></div>
+        </div>
+      </sc-if>
+    </header>
+
+    <main style="max-width: 1160px; padding: var(--space-xl) var(--space-xl) var(--space-xxl);">
+      <div style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--space-m); margin-bottom: var(--space-l);">
+        <div>
+          <div class="sk-eyebrow" style="font-size: 12px; color: var(--ink-muted);">Host · domain controller</div>
+          <h1 class="sk-h3" style="font-size: 38px; margin-top: var(--space-xs);">dc01.mercator.local</h1>
+          <p style="margin: var(--space-s) 0 0; color: var(--ink-muted);"><strong style="color: var(--dark-pink);">Tier 0</strong> · Windows Server 2022 · Owner IT infrastructure · Internal only · Seen 4 min ago</p>
+        </div>
+        <div style="display: flex; gap: var(--space-xs);">
+          <x-import component-from-global-scope="SekoiaDesignSystem_495c0c.Button" variant="outline" size="sm">Edit labels</x-import>
+          <x-import component-from-global-scope="SekoiaDesignSystem_495c0c.Button" variant="primary" size="sm">Add expected access</x-import>
+        </div>
+      </div>
+
+      <section aria-label="What to know" style="background: var(--grey-50); border-radius: var(--radius-md); padding: var(--space-m) var(--space-l); margin-bottom: var(--space-xl);">
+        <h2 class="sk-eyebrow" style="font-size: 12px; color: var(--ink-muted); margin-bottom: var(--space-xs);">What to know</h2>
+        <ul style="list-style: none; margin: 0; padding: 0; line-height: 1.5;">
+          <li style="display: flex; gap: var(--space-s); align-items: baseline; padding: 5px 0;"><span style="width: 8px; height: 8px; border-radius: 50%; background: var(--warning-400); flex: 0 0 8px;"></span><span>2 of the 23 accounts that logged on in 30 days are <strong>not covered by a rule</strong>: svc_backup and h.duflot.</span></li>
+          <li style="display: flex; gap: var(--space-s); align-items: baseline; padding: 5px 0;"><span style="width: 8px; height: 8px; border-radius: 50%; background: var(--warning-400); flex: 0 0 8px;"></span><span>Unconstrained delegation is on, and nobody declared it.</span></li>
+          <li style="display: flex; gap: var(--space-s); align-items: baseline; padding: 5px 0;"><span style="width: 8px; height: 8px; border-radius: 50%; background: var(--info-700); flex: 0 0 8px;"></span><span>Maintenance window CHG-2231 is active until Fri 12 Dec, 18:00 UTC: patching may explain unusual logons.</span></li>
+          <li style="display: flex; gap: var(--space-s); align-items: baseline; padding: 5px 0;"><span style="width: 8px; height: 8px; border-radius: 50%; background: var(--grey-300); flex: 0 0 8px;"></span><span>If compromised, the accounts seen here reach 41 hosts, 6 of them Tier 0.</span></li>
+        </ul>
+      </section>
+
+      <div style="display: flex; flex-wrap: wrap; gap: var(--space-xl); align-items: flex-start;">
+        <div style="flex: 999 1 520px; min-width: 0; display: flex; flex-direction: column; gap: var(--space-xl);">
+          <section aria-label="Who logs on here">
+            <div style="display: flex; align-items: baseline; justify-content: space-between; border-bottom: 1px solid var(--border); padding-bottom: var(--space-xs);">
+              <h2 style="margin: 0; font-size: 16px; font-weight: 600;">Who logs on here</h2>
+              <span style="font-size: 13px; color: var(--ink-muted);">23 accounts · last 30 days · gaps first</span>
+            </div>
+            <sc-for list="{{accounts}}" as="a" hint-placeholder-count="6">
+              <div style="display: grid; grid-template-columns: minmax(0, 1.5fr) 120px minmax(0, 1fr) 96px; gap: var(--space-s); align-items: center; padding: 10px 0; border-bottom: 1px solid var(--grey-100);">
+                <span><a href="#" style="font-weight: 500; text-decoration: none;">{{a.name}}</a> <span style="font-size: 12px; color: var(--ink-muted);">{{a.tag}}</span></span>
+                <span style="{{a.fitStyle}}">{{a.fit}}</span>
+                <span style="color: var(--ink-muted); font-size: 13px;">{{a.how}}</span>
+                <span style="color: var(--ink-muted); font-size: 13px; text-align: right;">{{a.when}}</span>
+              </div>
+            </sc-for>
+            <a href="#" style="display: inline-block; margin-top: var(--space-s); font-size: 13px; text-decoration: none;">All 23 accounts</a>
+          </section>
+
+          <section aria-label="Timeline">
+            <div style="display: flex; align-items: baseline; justify-content: space-between; border-bottom: 1px solid var(--border); padding-bottom: var(--space-xs);">
+              <h2 style="margin: 0; font-size: 16px; font-weight: 600;">What happened</h2>
+              <span style="font-size: 13px; color: var(--ink-muted);">changes, alerts and context · 7 days</span>
+            </div>
+            <sc-for list="{{timeline}}" as="t" hint-placeholder-count="5">
+              <div style="display: grid; grid-template-columns: 112px 14px minmax(0, 1fr); gap: var(--space-s); align-items: baseline; padding: 9px 0; border-bottom: 1px solid var(--grey-100);">
+                <span style="font-size: 13px; color: var(--ink-muted);">{{t.when}}</span>
+                <span style="{{t.dot}}"></span>
+                <span>{{t.text}}</span>
+              </div>
+            </sc-for>
+          </section>
+        </div>
+
+        <aside style="flex: 1 1 300px; max-width: 340px; min-width: 0; display: flex; flex-direction: column; gap: var(--space-l);">
+          <section aria-label="Declared">
+            <div style="display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1px solid var(--border); padding-bottom: var(--space-xs); margin-bottom: var(--space-xs);">
+              <h2 style="margin: 0; font-size: 16px; font-weight: 600;">Declared</h2>
+              <a href="#" style="font-size: 13px; text-decoration: none;">Edit</a>
+            </div>
+            <dl style="display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 8px var(--space-s); margin: 0; font-size: 13.5px;">
+              <dt style="color: var(--ink-muted);">Criticality</dt><dd style="margin: 0; color: var(--dark-pink); font-weight: 600;">Tier 0</dd>
+              <dt style="color: var(--ink-muted);">Role</dt><dd style="margin: 0;">Domain controller</dd>
+              <dt style="color: var(--ink-muted);">Owner</dt><dd style="margin: 0;">IT infrastructure</dd>
+              <dt style="color: var(--ink-muted);">Sensitivity</dt><dd style="margin: 0;">Credentials</dd>
+              <dt style="color: var(--ink-muted);">Notes</dt><dd style="margin: 0;">Primary DC for the Paris site. Only domain admins should log on.</dd>
+            </dl>
+            <p style="margin: var(--space-xs) 0 0; font-size: 12px; color: var(--ink-muted);">Labels v4 by j.morel, 12 days ago</p>
+          </section>
+
+          <section aria-label="Who can control it">
+            <div style="display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1px solid var(--border); padding-bottom: var(--space-xs); margin-bottom: var(--space-xs);">
+              <h2 style="margin: 0; font-size: 16px; font-weight: 600;">Who can control it</h2>
+              <span style="font-size: 13px; color: var(--ink-muted);">from the directory</span>
+            </div>
+            <p style="margin: 0 0 6px; font-size: 13.5px; line-height: 1.6;">Domain Admins, Enterprise Admins, Administrators, svc_deploy <span style="color: var(--warning-700);">(not expected)</span></p>
+            <a href="#" style="font-size: 13px; text-decoration: none;">All 21 principals</a>
+          </section>
+
+          <section aria-label="Open alerts">
+            <div style="display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1px solid var(--border); padding-bottom: var(--space-xs); margin-bottom: var(--space-xs);">
+              <h2 style="margin: 0; font-size: 16px; font-weight: 600;">Open alerts</h2>
+              <span style="font-size: 13px; color: var(--ink-muted);">1</span>
+            </div>
+            <a href="#" style="display: block; font-weight: 500; text-decoration: none;">Suspicious LSASS memory access</a>
+            <span style="font-size: 12.5px; color: var(--ink-muted);">Urgency 72 · 3 h ago · reads as raises severity</span>
+          </section>
+
+          <section aria-label="Known as">
+            <div style="border-bottom: 1px solid var(--border); padding-bottom: var(--space-xs); margin-bottom: var(--space-xs);">
+              <h2 style="margin: 0; font-size: 16px; font-weight: 600;">Known as</h2>
+            </div>
+            <p style="margin: 0; font-family: var(--font-mono); font-size: 12.5px; line-height: 1.7; color: var(--ink-muted);">DC01 · dc01.mercator.local · 10.20.0.11 · S-1-5-21-…-1001</p>
+          </section>
+        </aside>
+      </div>
+    </main>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"collapsed":{"editor":"boolean","default":false},"switcher":{"editor":"boolean","default":false},"$preview":{"width":1440,"height":1180}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { sw: p.switcher ?? false }; }
+  renderVals() {
+    const fit = { gap: 'color:#d03a00;font-weight:600;font-size:13px', ok: 'color:#0051df;font-size:13px', noise: 'color:#6f7376;font-size:13px' };
+    const dot = { gap: '#ff8244', ok: '#0051df', info: '#45bfff', quiet: '#c2c5c8' };
+    return {
+      collapsed: this.props.collapsed ?? false,
+      switcher: this.state.sw,
+      switcherAttr: this.state.sw ? 'true' : 'false',
+      toggleSwitcher: () => this.setState({ sw: !this.state.sw }),
+      accounts: [
+        ['svc_backup', 'service', 'gap', 'Not covered', 'Interactive', '2 h ago'],
+        ['h.duflot', 'privileged', 'gap', 'Not covered', 'Network', '3 d ago'],
+        ['ADMINISTRATOR', 'privileged', 'ok', 'Expected', 'Interactive, network', '4 min ago'],
+        ['a.martin', 'privileged', 'ok', 'Expected', 'RDP', '1 d ago'],
+        ['svc_sccm', 'service', 'ok', 'Expected', 'Network', '6 h ago'],
+        ['DC01$', 'machine', 'noise', 'Noise', 'Network', '1 min ago']
+      ].map(([name, tag, k, f, how, when]) => ({ name, tag, fit: f, how, when, fitStyle: fit[k] })),
+      timeline: [
+        ['Today 11:02', 'gap', 'Domain Admins gained svc_deploy and a.renaud. No rule or ticket explains it.'],
+        ['Today 08:40', 'gap', 'Alert: suspicious LSASS memory access (urgency 72).'],
+        ['Mon 09:00', 'info', 'Maintenance window CHG-2231 opened by j.morel.'],
+        ['Sun 22:14', 'quiet', 'svc_backup first logged on interactively.'],
+        ['Thu 16:30', 'quiet', 'Labels updated by j.morel: notes changed.']
+      ].map(([when, k, text]) => ({ when, text, dot: 'width:8px;height:8px;border-radius:50%;background:' + dot[k] }))
+    };
+  }
+}
+</script>
+</body>
+</html>

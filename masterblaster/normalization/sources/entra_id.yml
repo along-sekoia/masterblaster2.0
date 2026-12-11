@@ -1,0 +1,99 @@
+# Microsoft Entra ID (Azure AD) diagnostic logs: sign-ins (4 categories), ID Protection risk events, and the audit
+# log (AuditLogs: group membership and account changes).
+# Sign-ins and risk: verified 2026-11-21/22 on live Sekoia data (pilot community): records identical to the
+# hand-written mapping it replaces (tests/reference_identity_v1.py), full-day totals equal Sekoia's own counts.
+# Audit log: built 2026-11-22 on the pilot's GENERATED data (operations seen: Add / Remove member from group, Add user,
+# Change user password). Real tenants log many more operations and name the initiator in initiatedBy, which Sekoia
+# may map differently: re-check on the first real tenant (docs/ADDING_A_SOURCE.md, "Verifying a draft").
+source: entra_id
+title: Microsoft Entra ID
+platform: entra_id
+
+siems:
+  sekoia:                                   # intake format "Microsoft Entra ID / Azure AD"
+    status: verified
+    collect_with: sign_in
+    dialects: ["microsoft entra id / azure ad"]   # its intake dialect: one count answers presence for all sources
+    recognize:
+      field: azuread.category
+      in: [SignInLogs, NonInteractiveUserSignInLogs, ServicePrincipalSignInLogs, ManagedIdentitySignInLogs,
+           UserRiskEvents, AuditLogs]
+    raw_terms:
+      sign_in:
+        - 'azuread.category:"SignInLogs"'
+        - 'azuread.category:"NonInteractiveUserSignInLogs"'
+        - 'azuread.category:"ServicePrincipalSignInLogs"'
+        - 'azuread.category:"ManagedIdentitySignInLogs"'
+        - 'azuread.category:"UserRiskEvents"'
+      directory_change:
+        - 'azuread.category:"AuditLogs"'
+    records:
+      sign_in:
+        when:
+          field: azuread.category
+          in: [SignInLogs, NonInteractiveUserSignInLogs, ServicePrincipalSignInLogs, ManagedIdentitySignInLogs]
+        fields:
+          identity: {from: [user.email, user.id]}          # user.id: service principals / managed identities
+          display_name: {from: user.full_name}
+          sign_in_type:
+            from: azuread.category
+            map: {SignInLogs: interactive, NonInteractiveUserSignInLogs: non_interactive,
+                  ServicePrincipalSignInLogs: service_principal, ManagedIdentitySignInLogs: managed_identity}
+            default: interactive
+          country: {from: [source.geo.country_iso_code, source.geo.country_name], transform: country}
+          user_agent: {from: user_agent.original}
+          app_id: {from: azuread.properties.appId}
+          app_name: {from: azuread.properties.appDisplayName}
+          device_name: {from: host.name, null_values: [unknown-host]}
+      risk:
+        when: {field: azuread.category, eq: UserRiskEvents}
+        fields:
+          identity: {from: [user.email, user.id]}
+          risk_type: {from: [azuread.properties.riskEventType, event.reason]}
+          level: {from: azuread.properties.riskLevel}
+          state: {from: azuread.properties.riskState}
+          detail: {from: azuread.properties.riskDetail}
+          timing: {from: azuread.properties.detectionTimingType}
+          ip_address: {from: source.ip}
+          country: {from: source.geo.country_iso_code, transform: country}
+
+      group_membership:                     # Sekoia puts the group on user.changes.group (add) or user.target.group
+        collect_with: directory_change
+        collect: summary                    # single-valued fields: grouped by the SIEM (member x group x change)
+        status: draft
+        when:
+          all:
+            - {field: azuread.category, eq: AuditLogs}
+            - {field: event.action, in: [Add member to group, Remove member from group]}
+        fields:
+          identity: {from: [user.target.name, azuread.properties.targetUserPrincipalName, user.target.id]}
+          group_id: {from: [user.changes.group.id, user.target.group.id], null_values: ["null"]}
+          group_name: {from: [user.changes.group.name, user.target.group.name], null_values: ["null"]}
+          change:
+            from: event.action
+            map: {add member to group: added, remove member from group: removed}
+            map_only: true
+          actor: {from: azuread.identity}
+
+      account_change:
+        collect_with: directory_change
+        status: draft
+        when:
+          all:
+            - {field: azuread.category, eq: AuditLogs}
+            - field: event.action
+              in: [Add user, Delete user, Update user, Change user password, Reset user password, Disable account,
+                   Enable account]
+        fields:
+          identity: {from: [user.target.name, azuread.properties.targetUserPrincipalName, user.target.id]}
+          change:
+            from: event.action
+            map: {add user: created, delete user: deleted, update user: updated,
+                  change user password: password_changed, reset user password: password_reset,
+                  disable account: disabled, enable account: enabled}
+            map_only: true
+          properties: {fn: {name: list_names, args: [action.properties, name]}}
+          account_enabled:
+            fn: {name: list_param, args: [action.properties, AccountEnabled, name, newValue]}
+            transform: bool
+          actor: {from: azuread.identity}

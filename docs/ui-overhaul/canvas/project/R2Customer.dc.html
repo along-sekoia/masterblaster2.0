@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>F: List and page</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/sekoia/tokens.css">
+<link rel="stylesheet" href="ds/sekoia/components/bundle.css">
+<script src="ds/sekoia/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#212223}a:hover{color:#0051df}
+.c:hover{background:#f7f7f7}
+</style>
+</helmet>
+<div style="min-height: 900px; display: flex; flex-wrap: wrap; background: var(--white); color: var(--ink); font-family: var(--font-body); font-size: 15px;">
+  <aside aria-label="Customers" style="flex: 1 1 260px; max-width: 280px; border-right: 1px solid var(--grey-100); padding: var(--space-l) var(--space-s);">
+    <div style="font-family: var(--font-eyebrow); font-weight: 700; font-size: 14px; letter-spacing: .06em; padding: 0 var(--space-s) var(--space-l);">MASTERBLASTER</div>
+    <div style="display: flex; align-items: center; gap: var(--space-xs); height: 36px; margin: 0 var(--space-xxs) var(--space-l); padding: 0 var(--space-s); border-radius: var(--radius-sm); background: var(--grey-100); color: var(--ink-muted); font-size: 13px;">
+      <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Search<span style="margin-left: auto; font-family: var(--font-eyebrow); font-size: 11px;">Ctrl K</span>
+    </div>
+    <sc-for list="{{groups}}" as="g" hint-placeholder-count="2">
+      <div class="sk-eyebrow" style="font-size: 11px; color: var(--ink-muted); padding: var(--space-xs) var(--space-s);">{{g.title}}</div>
+      <sc-for list="{{g.items}}" as="c" hint-placeholder-count="4">
+        <div class="c" onClick="{{c.pick}}" style="{{c.style}}">
+          <span style="flex: 1;">{{c.name}}</span>
+          <span style="{{c.countStyle}}">{{c.n}}</span>
+        </div>
+      </sc-for>
+      <div style="height: var(--space-m);"></div>
+    </sc-for>
+  </aside>
+
+  <main style="flex: 999 1 560px; min-width: 0;">
+    <div style="max-width: 720px; margin: 0 auto; padding: var(--space-xxl) var(--space-l);">
+      <h1 class="sk-h3" style="font-size: 40px;">{{cust.name}}</h1>
+      <p style="margin: var(--space-s) 0 var(--space-m); color: var(--ink-muted); line-height: 1.5;">{{cust.line}}</p>
+      <nav aria-label="Customer sections" style="display: flex; gap: var(--space-l); font-size: 14px; padding-bottom: var(--space-m); border-bottom: 1px solid var(--border); margin-bottom: var(--space-xl);">
+        <a href="#" style="text-decoration: none; font-weight: 600;">Summary</a>
+        <a href="#" style="text-decoration: none; color: var(--ink-muted);">Inventory</a>
+        <a href="#" style="text-decoration: none; color: var(--ink-muted);">Access rules</a>
+        <a href="#" style="text-decoration: none; color: var(--ink-muted);">Activity</a>
+        <a href="#" style="text-decoration: none; color: var(--ink-muted); margin-left: auto;">Settings</a>
+      </nav>
+
+      <h2 class="sk-eyebrow" style="font-size: 12px; color: var(--ink-muted); margin-bottom: var(--space-xs);">Needs you</h2>
+      <ol style="list-style: none; margin: 0 0 var(--space-xl); padding: 0;">
+        <li style="display: flex; gap: var(--space-m); align-items: baseline; padding: var(--space-s) 0; border-bottom: 1px solid var(--grey-100);"><span style="width: 8px; height: 8px; border-radius: 50%; background: var(--warning-400); flex: 0 0 8px; transform: translateY(-1px);"></span><span style="flex: 1;">7 directory changes nobody explained, including Domain Admins +2</span><a href="#" style="font-weight: 600; text-decoration: none; white-space: nowrap;">Explain →</a></li>
+        <li style="display: flex; gap: var(--space-m); align-items: baseline; padding: var(--space-s) 0; border-bottom: 1px solid var(--grey-100);"><span style="width: 8px; height: 8px; border-radius: 50%; background: var(--warning-400); flex: 0 0 8px; transform: translateY(-1px);"></span><span style="flex: 1;">12 admin logons no rule covers, such as svc_backup on fs-02</span><a href="#" style="font-weight: 600; text-decoration: none; white-space: nowrap;">Add rules →</a></li>
+        <li style="display: flex; gap: var(--space-m); align-items: baseline; padding: var(--space-s) 0;"><span style="width: 8px; height: 8px; border-radius: 50%; background: var(--dark-pink); flex: 0 0 8px; transform: translateY(-1px);"></span><span style="flex: 1;">5 hosts look Tier 0 but are not labelled, such as pki-root</span><a href="#" style="font-weight: 600; text-decoration: none; white-space: nowrap;">Label →</a></li>
+      </ol>
+
+      <h2 class="sk-eyebrow" style="font-size: 12px; color: var(--ink-muted); margin-bottom: var(--space-s);">Business context</h2>
+      <p style="margin: 0 0 var(--space-s); line-height: 1.6;">68% of what we see is labelled: 301 of 412 hosts and 960 of 1,380 identities. 6 assets are Tier 0, and 14 rules say who may reach what.</p>
+      <div style="height: 4px; border-radius: 4px; background: var(--grey-100); margin-bottom: var(--space-xl);"><div style="width: 68%; height: 4px; border-radius: 4px; background: var(--ink);"></div></div>
+
+      <h2 class="sk-eyebrow" style="font-size: 12px; color: var(--ink-muted); margin-bottom: var(--space-s);">Pipeline</h2>
+      <p style="margin: 0; line-height: 1.6; color: var(--ink-muted);">
+        <span style="display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--success-700); margin-right: 6px;"></span><span style="color: var(--ink);">Telemetry</span> 2 min ago
+        <span style="margin: 0 var(--space-s); color: var(--grey-300);">·</span>
+        <span style="display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--success-700); margin-right: 6px;"></span><span style="color: var(--ink);">Directory</span> 1 h ago
+        <span style="margin: 0 var(--space-s); color: var(--grey-300);">·</span>
+        <span style="display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--success-700); margin-right: 6px;"></span><span style="color: var(--ink);">Publishing</span> verified 14 min ago
+      </p>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { sel: 'Mercator Conseil' }; }
+  renderVals() {
+    const lines = {
+      'Mercator Conseil': '412 hosts and 1,380 identities. Collecting telemetry and publishing context to the SIEM.',
+      'Allsafe': '3 uncovered logons and one approval waiting on you.',
+      'Wraith Corp': 'Directory sync has been failing for 6 hours: the BloodHound token expired.',
+      'Northwind': 'A maintenance window closes Friday.'
+    };
+    const groups = [
+      ['Needs you', [['Mercator Conseil', 19], ['Allsafe', 4], ['Wraith Corp', 1], ['Northwind', 2]]],
+      ['Healthy', [['Globex', 0], ['Hooli', 0], ['Initech', 0], ['Umbrella SA', 0], ['Vandelay', 0]]]
+    ];
+    return {
+      cust: { name: this.state.sel, line: lines[this.state.sel] || 'Nothing needs you here. Telemetry, directory and publishing are healthy.' },
+      groups: groups.map(([title, items]) => ({ title, items: items.map(([name, n]) => ({ name, n: n || '',
+        countStyle: n ? 'font-size:12px;font-weight:600;color:#d03a00' : 'display:none',
+        style: 'display:flex;align-items:center;height:36px;padding:0 12px;margin:0 4px;border-radius:8px;cursor:pointer;font-size:14px;' + (this.state.sel === name ? 'background:#f0f3f6;font-weight:600' : ''),
+        pick: () => this.setState({ sel: name }) })) }))
+    };
+  }
+}
+</script>
+</body>
+</html>

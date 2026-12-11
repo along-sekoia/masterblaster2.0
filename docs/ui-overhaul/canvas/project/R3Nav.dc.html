@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Menu</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/sekoia/tokens.css">
+<link rel="stylesheet" href="ds/sekoia/components/bundle.css">
+<script src="ds/sekoia/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+.mi:hover{background:#f0f3f6;color:#212223}
+</style>
+</helmet>
+<nav aria-label="Main" style="{{navStyle}}">
+  <div style="{{headStyle}}">
+    <sc-if value="{{open}}" hint-placeholder-val="{{true}}"><span style="font-family: var(--font-eyebrow); font-weight: 700; font-size: 13px; letter-spacing: .06em; color: var(--ink);">MASTERBLASTER</span></sc-if>
+    <button onClick="{{toggle}}" aria-label="{{toggleLabel}}" class="mi" style="width: 32px; height: 32px; border: 0; background: none; border-radius: 8px; display: grid; place-items: center; color: var(--ink-muted); cursor: pointer;"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/></svg></button>
+  </div>
+
+  <a href="#" class="mi" style="{{st.search}}" aria-label="Search"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><sc-if value="{{open}}" hint-placeholder-val="{{true}}"><span style="flex: 1;">Search</span><kbd style="font-family: var(--font-eyebrow); font-size: 11px; color: var(--ink-muted);">Ctrl K</kbd></sc-if></a>
+  <a href="#" class="mi" style="{{st.overview}}" aria-label="Overview"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg><sc-if value="{{open}}" hint-placeholder-val="{{true}}"><span>Overview</span></sc-if></a>
+
+  <sc-if value="{{open}}" hint-placeholder-val="{{true}}"><div class="sk-eyebrow" style="font-size: 11px; color: var(--ink-muted); padding: 16px 10px 6px;">Assets</div></sc-if>
+  <sc-if value="{{closed}}" hint-placeholder-val="{{false}}"><div style="height: 1px; background: var(--grey-100); margin: 10px 8px;"></div></sc-if>
+  <a href="R3Hosts.dc.html" class="mi" style="{{st.hosts}}" aria-label="Hosts"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><path d="M6 6h.01M6 18h.01"/></svg><sc-if value="{{open}}" hint-placeholder-val="{{true}}"><span>Hosts</span></sc-if></a>
+  <a href="#" class="mi" style="{{st.identities}}" aria-label="Identities"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg><sc-if value="{{open}}" hint-placeholder-val="{{true}}"><span>Identities</span></sc-if></a>
+  <a href="#" class="mi" style="{{st.apps}}" aria-label="Applications"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M2 8h20M6 4v4"/></svg><sc-if value="{{open}}" hint-placeholder-val="{{true}}"><span>Applications</span></sc-if></a>
+  <a href="#" class="mi" style="{{st.groups}}" aria-label="Directory groups"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg><sc-if value="{{open}}" hint-placeholder-val="{{true}}"><span>Directory groups</span></sc-if></a>
+
+  <sc-if value="{{open}}" hint-placeholder-val="{{true}}"><div class="sk-eyebrow" style="font-size: 11px; color: var(--ink-muted); padding: 16px 10px 6px;">Business context</div></sc-if>
+  <sc-if value="{{closed}}" hint-placeholder-val="{{false}}"><div style="height: 1px; background: var(--grey-100); margin: 10px 8px;"></div></sc-if>
+  <a href="#" class="mi" style="{{st.rules}}" aria-label="Expected access"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg><sc-if value="{{open}}" hint-placeholder-val="{{true}}"><span>Expected access</span></sc-if></a>
+  <a href="#" class="mi" style="{{st.context}}" aria-label="Time-bound context"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg><sc-if value="{{open}}" hint-placeholder-val="{{true}}"><span>Time-bound context</span></sc-if></a>
+
+  <sc-if value="{{open}}" hint-placeholder-val="{{true}}"><div class="sk-eyebrow" style="font-size: 11px; color: var(--ink-muted); padding: 16px 10px 6px;">Signals</div></sc-if>
+  <sc-if value="{{closed}}" hint-placeholder-val="{{false}}"><div style="height: 1px; background: var(--grey-100); margin: 10px 8px;"></div></sc-if>
+  <a href="#" class="mi" style="{{st.alerts}}" aria-label="Alerts"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><sc-if value="{{open}}" hint-placeholder-val="{{true}}"><span>Alerts</span></sc-if></a>
+  <a href="#" class="mi" style="{{st.posture}}" aria-label="Posture changes, 7 unexplained"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg><sc-if value="{{open}}" hint-placeholder-val="{{true}}"><span style="flex: 1;">Posture changes</span><span style="font-size: 12px; font-weight: 600; color: var(--warning-700);">7</span></sc-if></a>
+  <a href="#" class="mi" style="{{st.approvals}}" aria-label="Approvals, 3 waiting"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 11 3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg><sc-if value="{{open}}" hint-placeholder-val="{{true}}"><span style="flex: 1;">Approvals</span><span style="font-size: 12px; font-weight: 600; color: var(--warning-700);">3</span></sc-if></a>
+
+  <div style="flex-grow: 1;"></div>
+  <a href="#" class="mi" style="{{st.ops}}" aria-label="Operations"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></svg><sc-if value="{{open}}" hint-placeholder-val="{{true}}"><span>Operations</span></sc-if></a>
+  <a href="#" class="mi" style="{{st.account}}" aria-label="Your account"><span style="width: 20px; height: 20px; border-radius: 50%; background: var(--grey-200); display: grid; place-items: center; font-size: 10px; font-weight: 600; color: var(--ink); flex: 0 0 20px;">AL</span><sc-if value="{{open}}" hint-placeholder-val="{{true}}"><span>A. Long</span></sc-if></a>
+</nav>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"collapsed":{"editor":"boolean","default":false},"active":{"editor":"enum","options":["overview","hosts","identities","apps","groups","rules","context","alerts","posture","approvals","ops"],"default":"hosts"},"$preview":{"width":232,"height":900}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { open: !(p.collapsed ?? false) }; }
+  componentDidUpdate(prev) { if (prev.collapsed !== this.props.collapsed) this.setState({ open: !this.props.collapsed }); }
+  renderVals() {
+    const open = this.state.open;
+    const active = this.props.active ?? 'hosts';
+    const keys = ['search', 'overview', 'hosts', 'identities', 'apps', 'groups', 'rules', 'context', 'alerts', 'posture', 'approvals', 'ops', 'account'];
+    const st = {};
+    keys.forEach((k) => {
+      st[k] = 'display:flex;align-items:center;gap:12px;height:36px;padding:0 10px;border-radius:8px;text-decoration:none;font-size:14px;white-space:nowrap;' +
+        (open ? '' : 'justify-content:center;padding:0;') +
+        (k === active ? 'background:#f0f3f6;color:#212223;font-weight:600' : 'color:#44474a');
+    });
+    return {
+      open, closed: !open, st,
+      headStyle: "display:flex;align-items:center;height:40px;margin-bottom:12px;" + (open ? "justify-content:space-between;padding:0 0 0 10px" : "justify-content:center"),
+      toggle: () => this.setState({ open: !open }),
+      toggleLabel: open ? 'Collapse menu' : 'Expand menu',
+      navStyle: 'box-sizing:border-box;min-height:100%;height:100%;display:flex;flex-direction:column;gap:2px;padding:12px;background:#f7f7f7;border-right:1px solid #eceef0;font-family:var(--font-body);' + (open ? 'width:232px' : 'width:64px;padding:12px 8px')
+    };
+  }
+}
+</script>
+</body>
+</html>

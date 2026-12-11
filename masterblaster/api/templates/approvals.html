@@ -1,0 +1,25 @@
+{% extends "base.html" %}{% import "_ui.html" as ui %}
+{% set nav = "approvals" %}
+{% block title %}Approvals · MasterBlaster 2.0{% endblock %}{% block crumbs %}<span class="sep">/</span><span class="here">Approvals</span>{% endblock %}{% block body %}
+<div class="page-head"><div><div class="eb">{{ "Decide" if can_decide else "Waiting for the SOC" }}</div><h1>Approvals</h1>
+<p class="sub" style="margin:6px 0 0">Partner changes that only take effect once the SOC approves them: tier0 or critical criticality, break-glass identities, and rule deletions.</p></div></div>
+{% for r in reqs %}
+<section class="card">
+  <div class="actions" style="justify-content:space-between;align-items:flex-start">
+    <div style="flex:1;min-width:260px">
+      <div class="eb">{{ customers[r.customer_id] }}</div>
+      <div style="font-size:15px;margin:4px 0">{% if r.action == "set_labels" %}<a href="/entities/{{ r.target_type }}/{{ r.target_id }}"><strong>{{ names[r.id] }}</strong></a>:
+        {% for k, val in r.payload.items() %}{{ ui.label(k) }} → {% if k == "criticality" %}{{ ui.crit(val) }}{% else %}<strong>{{ ui.label(val) }}</strong>{% endif %}{{ ", " if not loop.last }}{% endfor %}
+        {% else %}Delete rule “{{ names[r.id] }}”{% endif %}</div>
+      {% if r.reason %}<div class="muted">Reason: {{ r.reason }}</div>{% endif %}
+      <div class="note">Requested by {{ r.requested_by }} · {{ ui.when(r.requested_at) }}</div>
+    </div>
+    {% if can_decide %}
+    <form method="post" action="/approvals/{{ r.id }}" style="min-width:260px"><input type="hidden" name="csrf" value="{{ csrf }}">
+      <label for="note-{{ r.id }}" style="margin-top:0">Note (optional)</label><input id="note-{{ r.id }}" name="note" aria-label="Decision note">
+      <div class="actions" style="margin-top:8px"><button name="decision" value="approve">Approve</button><button class="danger" name="decision" value="reject">Reject</button></div></form>
+    {% else %}{{ ui.dot("warn", "waiting for the SOC") }}{% endif %}
+  </div>
+</section>
+{% else %}<div class="empty">Nothing is waiting for approval.</div>{% endfor %}
+{% endblock %}

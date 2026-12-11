@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>E: Search first</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/sekoia/tokens.css">
+<link rel="stylesheet" href="ds/sekoia/components/bundle.css">
+<script src="ds/sekoia/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#212223}a:hover{color:#0051df}
+</style>
+</helmet>
+<div style="min-height: 900px; background: var(--white); color: var(--ink); font-family: var(--font-body); font-size: 15px;">
+  <header style="display: flex; align-items: center; gap: var(--space-l); height: 64px; padding: 0 var(--space-xl);">
+    <span style="font-family: var(--font-eyebrow); font-weight: 700; font-size: 14px; letter-spacing: .06em;">MASTERBLASTER</span>
+    <span style="margin-left: auto; width: 30px; height: 30px; border-radius: 50%; background: var(--grey-100); display: grid; place-items: center; font-size: 12px; font-weight: 600;" aria-label="Your account">AL</span>
+  </header>
+
+  <main style="max-width: 680px; margin: 0 auto; padding: 96px var(--space-l) var(--space-xxl);">
+    <label for="q" style="display: block; text-align: center; margin-bottom: var(--space-l);">
+      <span class="sk-h3" style="display: block; font-size: 36px;">Where to?</span>
+    </label>
+    <div style="border: 1px solid var(--border); border-radius: var(--radius-md); box-shadow: var(--shadow-lg); overflow: hidden;">
+      <div style="display: flex; align-items: center; gap: var(--space-s); height: 56px; padding: 0 var(--space-m); border-bottom: 1px solid var(--grey-100);">
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#6f7376" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input id="q" value="dc0" style="flex: 1; border: 0; outline: none; font: 400 18px var(--font-body); color: var(--ink);">
+        <kbd style="font-family: var(--font-eyebrow); font-size: 11px; color: var(--ink-muted); border: 1px solid var(--border); border-radius: var(--radius-xs); padding: 1px 6px;">Esc</kbd>
+      </div>
+      <div style="padding: var(--space-xs) 0;">
+        <div class="sk-eyebrow" style="font-size: 11px; color: var(--ink-muted); padding: var(--space-xs) var(--space-m);">Hosts</div>
+        <div style="display: flex; align-items: center; gap: var(--space-s); padding: 10px var(--space-m); background: var(--grey-100);">
+          <span style="flex: 1;"><strong style="font-weight: 600;">dc01</strong>.mercator.local <span style="color: var(--ink-muted); font-size: 13px;">· Mercator Conseil</span></span>
+          <span style="font-size: 12px; font-weight: 600; color: var(--dark-pink);">Tier 0</span>
+          <kbd style="font-family: var(--font-eyebrow); font-size: 11px; color: var(--ink-muted);">Enter</kbd>
+        </div>
+        <div style="display: flex; align-items: center; gap: var(--space-s); padding: 10px var(--space-m);">
+          <span style="flex: 1;"><strong style="font-weight: 600;">dc0</strong>2.mercator.local <span style="color: var(--ink-muted); font-size: 13px;">· Mercator Conseil</span></span>
+          <span style="font-size: 12px; font-weight: 600; color: var(--dark-pink);">Tier 0</span>
+        </div>
+        <div style="display: flex; align-items: center; gap: var(--space-s); padding: 10px var(--space-m);">
+          <span style="flex: 1;"><strong style="font-weight: 600;">dc0</strong>1.allsafe.corp <span style="color: var(--ink-muted); font-size: 13px;">· Allsafe</span></span>
+          <span style="font-size: 12px; color: var(--ink-muted);">not labelled</span>
+        </div>
+        <div class="sk-eyebrow" style="font-size: 11px; color: var(--ink-muted); padding: var(--space-s) var(--space-m) var(--space-xs);">Do something</div>
+        <div style="display: flex; align-items: center; gap: var(--space-s); padding: 10px var(--space-m);">
+          <span style="flex: 1;">Add expected access to dc01.mercator.local</span>
+        </div>
+        <div style="display: flex; align-items: center; gap: var(--space-s); padding: 10px var(--space-m);">
+          <span style="flex: 1;">Explain the 2 changes on dc01.mercator.local</span>
+          <span style="width: 8px; height: 8px; border-radius: 50%; background: var(--warning-400);" aria-label="Needs you"></span>
+        </div>
+      </div>
+    </div>
+
+    <p style="margin: var(--space-xl) 0 0; text-align: center; font-size: 14px; color: var(--ink-muted);">
+      <a href="#" style="text-decoration: none;"><span style="display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--warning-400); margin-right: 6px;"></span><strong style="color: var(--ink);">7</strong> need you</a>
+      <span style="margin: 0 var(--space-s); color: var(--grey-300);">·</span>
+      <a href="#" style="text-decoration: none;"><strong style="color: var(--ink);">2</strong> approvals</a>
+      <span style="margin: 0 var(--space-s); color: var(--grey-300);">·</span>
+      <a href="#" style="text-decoration: none;"><span style="display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--error-700); margin-right: 6px;"></span><strong style="color: var(--ink);">1</strong> pipeline down</a>
+      <span style="margin: 0 var(--space-s); color: var(--grey-300);">·</span>
+      <a href="#" style="text-decoration: none;">All 18 customers</a>
+    </p>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

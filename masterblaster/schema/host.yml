@@ -1,0 +1,67 @@
+# MasterBlaster canonical host schema (docs/HOST_SCHEMA.md): endpoint telemetry (EDR / OS logs).
+#
+# Same rules as identity.yml (field properties, roles, `collect`), loaded with it as one schema. Every endpoint source
+# (an EDR, Windows event logs, ...) is normalized into these records before MasterBlaster folds anything; the fact
+# store, roles, exposure and blast radius read ONLY these fields. A source is supported when a mapping
+# (masterblaster/normalization/sources/*.yml) fills them.
+#
+# Record properties beyond identity.yml's
+#   stream     the canonical stream that collects the record by default (a mapping may say otherwise per record)
+#   yields_to  record kinds that win over this one: an event a source maps to one of them is not also read as this
+#              kind by a generic (fallback) source. A cloud sign-in is not a Windows log-on.
+
+version: 1
+
+records:
+  process:
+    description: A process started on a host.
+    stream: process_start
+    fields:
+      host_id:             {type: string, required: true, role: dimension,
+                            description: "Host: the EDR agent / sensor id, else the host name"}
+      host_name:           {type: string, required: true, role: dimension, internal: hostname, description: Host name}
+      os:                  {type: string, role: dimension, description: "Operating system family (windows, linux, macos)"}
+      image_path:          {type: string, required: true, role: dimension,
+                            description: "Executable path, else its name (\"unknown\" when the source names neither)"}
+      parent_path:         {type: string, role: dimension, description: Parent process executable path, else its name}
+      user_name:           {type: string, role: dimension, internal: user, description: Account name that ran it}
+      account:             {type: string, role: dimension,
+                            description: "The account as DOMAIN\\user (links the host to a person); empty for system and machine accounts"}
+      command_line:        {type: string, role: detail, description: "Command line (raw path only: never grouped, not stored)"}
+      hash_sha256:         {type: string, role: detail, internal: hash, description: "Executable SHA-256 (not stored)"}
+      timestamp:           {type: timestamp, required: true, role: dimension}
+
+  network_connection:
+    description: A network connection with a local port on a host (listeners, and their external peers).
+    stream: network_connection
+    fields:
+      host_id:             {type: string, required: true, role: dimension}
+      host_name:           {type: string, required: true, role: dimension, internal: hostname}
+      os:                  {type: string, role: dimension}
+      local_ip:            {type: string, required: true, role: dimension, internal: local_addr, description: Address on the host}
+      local_port:          {type: int, required: true, role: dimension, description: Port on the host}
+      remote_ip:           {type: string, required: true, role: dimension, internal: remote_addr, description: Peer address}
+      remote_port:         {type: int, required: true, role: dimension, description: Peer port}
+      direction:           {type: string, required: true, role: dimension,
+                            description: "inbound | outbound (as the source reports it; inbound when it does not)"}
+      process_name:        {type: string, role: dimension, internal: owning_process, description: Process that owns the socket}
+      timestamp:           {type: timestamp, required: true, role: dimension}
+
+  logon:
+    description: An account logged on to a host (Windows log-ons, EDR log-on events).
+    stream: authentication
+    yields_to: [sign_in, auth_method, risk]
+    fields:
+      account:             {type: string, required: true, role: dimension,
+                            description: "The account, DOMAIN\\user when the source gives a domain"}
+      host_id:             {type: string, required: true, role: dimension, internal: dest_host_id,
+                            description: The host logged on to (agent id, else name)}
+      host_name:           {type: string, required: true, role: dimension, internal: dest_hostname}
+      source_host:         {type: string, role: dimension, internal: source_host_id,
+                            description: "Where from: workstation name, agent id or address"}
+      logon_type:          {type: int, values: [2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13], role: dimension,
+                            description: "Windows logon type (2 interactive, 3 network, 10 remote interactive, ...)"}
+      outcome:             {type: enum, values: [success, failure], role: dimension, internal: result}
+      timestamp:           {type: timestamp, required: true, role: dimension}
+
+# Not in v1: process ids and session ids (per event, never a fact), file / registry / DNS events.

@@ -1,0 +1,49 @@
+# Okta System Log.
+# DRAFT (2026-11-22): written from Sekoia's "Okta" intake format definition (parser okta-system-logs: the fields it
+# sets), not yet checked against real events. Verify with real data before relying on it (docs/ADDING_A_SOURCE.md,
+# "Verifying a draft"). Known gaps in what Sekoia normalizes: the MFA factor of a verification is only available as
+# the credential type; the target application is a nested object (okta.system.target).
+source: okta
+title: Okta System Log
+platform: okta
+
+siems:
+  sekoia:                                   # intake format "Okta" (dialect "okta")
+    status: draft
+    collect_with: sign_in
+    dialects: ["okta"]   # its intake dialect: one count answers presence for all sources
+    recognize: {field: sekoiaio.intake.dialect, eq: okta}
+    raw_terms:
+      - 'sekoiaio.intake.dialect:"okta"'
+    records:
+      sign_in:                              # a session start (primary login) or an SSO into an application
+        when: {field: event.action, in: [user.session.start, user.authentication.sso]}
+        fields:
+          identity: {from: [user.email, user.name, user.id]}       # actor.alternateId (login, usually the email)
+          display_name: {from: user.full_name}
+          sign_in_type: interactive
+          country: {from: [source.geo.country_iso_code, source.geo.country_name], transform: country}
+          asn: {from: source.as.number}
+          user_agent: {from: user_agent.original}
+          app_id: {from: okta.system.target.id}
+          app_name: {from: okta.system.target.displayName}
+      auth_method:                          # a factor verification (counted as a method, not as another sign-in)
+        when: {field: event.action, eq: user.authentication.auth_via_mfa}
+        fields:
+          identity: {from: [user.email, user.name, user.id]}
+          method: {from: okta.system.authentication_context.credential.type, transform: lower}
+          strength:
+            from: okta.system.authentication_context.credential.type
+            map: {otp: adequate, push: adequate, sms: weak, email: weak, voice: weak, webauthn: phishing_resistant,
+                  u2f: phishing_resistant, certificate: phishing_resistant}
+            map_only: true
+            default: adequate
+      risk:                                 # Okta's own risk scoring on the event (debugContext.debugData.risk)
+        when: {field: okta.system.debug.risk.level, in: [MEDIUM, HIGH, medium, high]}
+        fields:
+          identity: {from: [user.email, user.name, user.id]}
+          risk_type: {from: okta.system.debug.risk.reasons, default: okta_risk}
+          level: {from: okta.system.debug.risk.level, transform: lower}
+          state: atRisk                     # Okta reports risk per event; it has no remediation state
+          ip_address: {from: source.ip}
+          country: {from: [source.geo.country_iso_code, source.geo.country_name], transform: country}

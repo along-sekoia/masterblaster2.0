@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>C: Customer workspace</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/sekoia/tokens.css">
+<link rel="stylesheet" href="ds/sekoia/components/bundle.css">
+<script src="ds/sekoia/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#0051df}a:hover{color:#04286a}
+</style>
+</helmet>
+<div style="min-height: 900px; display: flex; flex-wrap: wrap; background: var(--grey-100); color: var(--ink); font-family: var(--font-body); font-size: 14px;">
+  <nav aria-label="Main" style="flex: 0 0 64px; background: var(--ink); display: flex; flex-direction: column; align-items: center; gap: var(--space-xs); padding: var(--space-s) 0;">
+    <span style="width: 34px; height: 34px; border-radius: var(--radius-sm); background: var(--white); color: var(--ink); display: grid; place-items: center; font-family: var(--font-eyebrow); font-weight: 700; font-size: 13px; margin-bottom: var(--space-m);">MB</span>
+    <a href="#" aria-label="Customers" style="width: 44px; height: 44px; border-radius: 10px; display: grid; place-items: center; background: #3a3c3e; color: #fff;"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M5 21V7l7-4 7 4v14M10 21v-4h4v4"/></svg></a>
+    <a href="#" aria-label="Approvals, 3 waiting" style="width: 44px; height: 44px; border-radius: 10px; display: grid; place-items: center; color: #c2c5c8; position: relative;"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13l4 4L20 5"/></svg><span style="position: absolute; top: 6px; right: 5px; min-width: 16px; height: 16px; border-radius: 8px; background: var(--sky-blue); color: var(--ink); font-size: 10px; font-weight: 700; display: grid; place-items: center;">3</span></a>
+    <a href="#" aria-label="Operations" style="width: 44px; height: 44px; border-radius: 10px; display: grid; place-items: center; color: #c2c5c8;"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg></a>
+  </nav>
+
+  <div style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column;">
+    <header style="display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-m); height: 60px; padding: 0 var(--space-xl); background: var(--white); border-bottom: 1px solid var(--border);">
+      <span style="color: var(--ink-muted);">Customers</span><span style="color: var(--grey-300);">/</span>
+      <button style="display: inline-flex; align-items: center; gap: var(--space-xs); height: 34px; padding: 0 var(--space-s); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--grey-50); font: 600 14px var(--font-body); color: var(--ink); cursor: pointer;">Mercator Conseil <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg></button>
+      <label style="margin-left: auto; flex: 0 1 380px; display: flex; align-items: center; gap: var(--space-xs); height: 38px; padding: 0 var(--space-s); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--grey-50); color: var(--ink-muted);">
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input aria-label="Jump to anything" placeholder="Jump to a host, account or alert" style="flex: 1; border: 0; background: none; font: inherit; outline: none;">
+        <kbd style="font-family: var(--font-eyebrow); font-size: 11px; border: 1px solid var(--border); border-radius: var(--radius-xs); padding: 1px 6px; background: var(--white);">Ctrl K</kbd>
+      </label>
+    </header>
+
+    <main style="width: 100%; max-width: 1240px; margin: 0 auto; box-sizing: border-box; padding: var(--space-l) var(--space-xl) var(--space-xxl);">
+      <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: var(--space-m); margin-bottom: var(--space-l);">
+        <div>
+          <h1 class="sk-h3" style="font-size: 40px;">Mercator Conseil</h1>
+          <p style="margin: var(--space-xs) 0 0; color: var(--ink-muted);">412 hosts · 1,380 identities · telemetry and publishing on</p>
+        </div>
+        <div style="display: flex; gap: var(--space-xs); flex-wrap: wrap;">
+          <x-import component-from-global-scope="SekoiaDesignSystem_495c0c.Button" variant="outline" size="sm">Add context</x-import>
+          <x-import component-from-global-scope="SekoiaDesignSystem_495c0c.Button" variant="primary" size="sm">New expected access</x-import>
+        </div>
+      </div>
+
+      <nav aria-label="Customer sections" style="display: flex; flex-wrap: wrap; gap: var(--space-xxs); border-bottom: 1px solid var(--border); margin-bottom: var(--space-l);">
+        <a href="#" style="padding: 10px 14px; color: var(--ink); font-weight: 600; text-decoration: none; border-bottom: 2px solid var(--ink); margin-bottom: -1px;">Overview</a>
+        <a href="#" style="padding: 10px 14px; color: var(--ink-muted); font-weight: 500; text-decoration: none;">Inventory <span style="font-size: 12px;">1,931</span></a>
+        <a href="#" style="padding: 10px 14px; color: var(--ink-muted); font-weight: 500; text-decoration: none;">Access rules <span style="font-size: 12px;">14</span></a>
+        <a href="#" style="padding: 10px 14px; color: var(--ink-muted); font-weight: 500; text-decoration: none;">Activity <span style="font-size: 12px; color: var(--warning-700); font-weight: 600;">7</span></a>
+        <a href="#" style="margin-left: auto; padding: 10px 14px; color: var(--ink-muted); font-weight: 500; text-decoration: none;">Settings</a>
+      </nav>
+
+      <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-s); margin-bottom: var(--space-l);">
+        <div style="background: var(--white); border: 1px solid var(--border); border-radius: var(--radius-md); padding: var(--space-m); box-shadow: var(--shadow-xs);">
+          <div class="sk-eyebrow" style="font-size: 11px; color: var(--ink-muted);">Context coverage</div>
+          <div style="font-size: 30px; font-weight: 600; margin-top: var(--space-xs);">68%</div>
+          <div style="height: 6px; border-radius: 6px; background: var(--grey-100); margin-top: var(--space-xs);"><div style="width: 68%; height: 6px; border-radius: 6px; background: var(--ink);"></div></div>
+          <div style="font-size: 12.5px; color: var(--ink-muted); margin-top: var(--space-xs);">1,312 of 1,931 labelled</div>
+        </div>
+        <div style="background: var(--pale-pink); border: 1px solid var(--candy-pink); border-radius: var(--radius-md); padding: var(--space-m);">
+          <div class="sk-eyebrow" style="font-size: 11px; color: var(--dark-pink);">Crown jewels</div>
+          <div style="font-size: 30px; font-weight: 600; margin-top: var(--space-xs); color: var(--dark-pink);">6 <span style="font-size: 18px; font-weight: 500;">/ 23</span></div>
+          <div style="font-size: 12.5px; color: var(--dark-pink); margin-top: var(--space-xs);">Tier 0 / Critical</div>
+        </div>
+        <div style="background: var(--white); border: 1px solid var(--border); border-radius: var(--radius-md); padding: var(--space-m); box-shadow: var(--shadow-xs);">
+          <div class="sk-eyebrow" style="font-size: 11px; color: var(--ink-muted);">Expected access</div>
+          <div style="font-size: 30px; font-weight: 600; margin-top: var(--space-xs);">14</div>
+          <div style="font-size: 12.5px; color: var(--ink-muted); margin-top: var(--space-xs);">rules · 3 active windows</div>
+        </div>
+        <div style="background: var(--warning-50); border: 1px solid var(--warning-200); border-radius: var(--radius-md); padding: var(--space-m);">
+          <div class="sk-eyebrow" style="font-size: 11px; color: var(--warning-700);">Unexplained · 30 d</div>
+          <div style="font-size: 30px; font-weight: 600; margin-top: var(--space-xs); color: var(--warning-700);">7</div>
+          <div style="font-size: 12.5px; color: var(--warning-700); margin-top: var(--space-xs);">high or critical changes</div>
+        </div>
+      </div>
+
+      <div style="display: flex; flex-wrap: wrap; gap: var(--space-l); align-items: flex-start;">
+        <section style="flex: 999 1 560px; min-width: 0;">
+          <h2 style="margin: 0 0 var(--space-s); font-size: 16px; font-weight: 600;">Needs attention <span style="color: var(--ink-muted); font-weight: 400;">4</span></h2>
+          <div style="background: var(--white); border: 1px solid var(--border); border-radius: var(--radius-md); overflow: hidden;">
+            <div style="display: flex; gap: var(--space-m); align-items: center; padding: var(--space-m); border-bottom: 1px solid #eceef0;">
+              <span style="flex: 0 0 40px; height: 40px; border-radius: var(--radius-sm); display: grid; place-items: center; font-weight: 600; background: var(--warning-50); color: var(--warning-700); border: 1px solid var(--warning-200);">7</span>
+              <div style="flex: 1; min-width: 0;"><strong style="font-weight: 600;">Explain directory changes</strong><div style="font-size: 13px; color: var(--ink-muted);">Domain Admins +2, Backup Operators +1, 4 more</div></div>
+              <x-import component-from-global-scope="SekoiaDesignSystem_495c0c.Button" variant="outline" size="sm">Review</x-import>
+            </div>
+            <div style="display: flex; gap: var(--space-m); align-items: center; padding: var(--space-m); border-bottom: 1px solid #eceef0;">
+              <span style="flex: 0 0 40px; height: 40px; border-radius: var(--radius-sm); display: grid; place-items: center; font-weight: 600; background: var(--dark-pink); color: var(--white);">5</span>
+              <div style="flex: 1; min-width: 0;"><strong style="font-weight: 600;">Label Tier 0 suspects</strong><div style="font-size: 13px; color: var(--ink-muted);">dc01, dc02, pki-root and 2 more are not declared critical</div></div>
+              <x-import component-from-global-scope="SekoiaDesignSystem_495c0c.Button" variant="outline" size="sm">Label</x-import>
+            </div>
+            <div style="display: flex; gap: var(--space-m); align-items: center; padding: var(--space-m); border-bottom: 1px solid #eceef0;">
+              <span style="flex: 0 0 40px; height: 40px; border-radius: var(--radius-sm); display: grid; place-items: center; font-weight: 600; background: var(--warning-50); color: var(--warning-700); border: 1px solid var(--warning-200);">12</span>
+              <div style="flex: 1; min-width: 0;"><strong style="font-weight: 600;">Admin logons not covered by a rule</strong><div style="font-size: 13px; color: var(--ink-muted);">svc_backup → fs-02, a.martin → sql-prod, 10 more</div></div>
+              <x-import component-from-global-scope="SekoiaDesignSystem_495c0c.Button" variant="outline" size="sm">Add rules</x-import>
+            </div>
+            <div style="display: flex; gap: var(--space-m); align-items: center; padding: var(--space-m);">
+              <span style="flex: 0 0 40px; height: 40px; border-radius: var(--radius-sm); display: grid; place-items: center; font-weight: 600; background: var(--info-50); color: var(--info-700);">2</span>
+              <div style="flex: 1; min-width: 0;"><strong style="font-weight: 600;">Context ending this week</strong><div style="font-size: 13px; color: var(--ink-muted);">Maintenance window and a travel exception close Friday</div></div>
+              <x-import component-from-global-scope="SekoiaDesignSystem_495c0c.Button" variant="outline" size="sm">Extend</x-import>
+            </div>
+          </div>
+        </section>
+
+        <aside style="flex: 1 1 300px; max-width: 340px; display: flex; flex-direction: column; gap: var(--space-m);">
+          <section style="background: var(--white); border: 1px solid var(--border); border-radius: var(--radius-md); padding: var(--space-m);">
+            <h2 style="margin: 0 0 var(--space-xs); font-size: 15px; font-weight: 600;">Pipeline</h2>
+            <div style="display: flex; justify-content: space-between; align-items: center; padding: var(--space-xs) 0; border-bottom: 1px dashed var(--border);"><x-import component-from-global-scope="SekoiaDesignSystem_495c0c.Badge" tone="success">Telemetry</x-import><span style="font-size: 12.5px; color: var(--ink-muted);">2 min ago</span></div>
+            <div style="display: flex; justify-content: space-between; align-items: center; padding: var(--space-xs) 0; border-bottom: 1px dashed var(--border);"><x-import component-from-global-scope="SekoiaDesignSystem_495c0c.Badge" tone="success">Directory</x-import><span style="font-size: 12.5px; color: var(--ink-muted);">BloodHound · 1 h</span></div>
+            <div style="display: flex; justify-content: space-between; align-items: center; padding: var(--space-xs) 0;"><x-import component-from-global-scope="SekoiaDesignSystem_495c0c.Badge" tone="success">Publishing</x-import><span style="font-size: 12.5px; color: var(--ink-muted);">verified 14 min ago</span></div>
+          </section>
+          <section style="background: var(--white); border: 1px solid var(--border); border-radius: var(--radius-md); padding: var(--space-m);">
+            <h2 style="margin: 0 0 var(--space-xs); font-size: 15px; font-weight: 600;">Inventory</h2>
+            <a href="#" style="display: flex; justify-content: space-between; padding: var(--space-xs) 0; border-bottom: 1px solid #eceef0; color: var(--ink); text-decoration: none;"><span>Hosts</span><span>412 <span style="color: var(--ink-muted);">· 301 labelled</span></span></a>
+            <a href="#" style="display: flex; justify-content: space-between; padding: var(--space-xs) 0; border-bottom: 1px solid #eceef0; color: var(--ink); text-decoration: none;"><span>Identities</span><span>1,380 <span style="color: var(--ink-muted);">· 960</span></span></a>
+            <a href="#" style="display: flex; justify-content: space-between; padding: var(--space-xs) 0; border-bottom: 1px solid #eceef0; color: var(--ink); text-decoration: none;"><span>Applications</span><span>139 <span style="color: var(--ink-muted);">· 51</span></span></a>
+            <a href="#" style="display: flex; justify-content: space-between; padding: var(--space-xs) 0; color: var(--ink); text-decoration: none;"><span>Directory groups</span><span>212</span></a>
+          </section>
+        </aside>
+      </div>
+    </main>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

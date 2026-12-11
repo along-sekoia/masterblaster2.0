@@ -1,0 +1,127 @@
+{% extends "base.html" %}{% import "_ui.html" as ui %}
+{% set nav = "operations" %}{% set customer_tab = "publishing" %}
+{% block title %}Publishing · {{ customer.name }} · MasterBlaster 2.0{% endblock %}{% block crumbs %}<span class="sep">/</span><span class="here">Publishing &amp; sources</span>{% endblock %}{% block body %}
+<div class="page-head">
+  <div><div class="eb">{{ customer.name }}</div><h1>Publishing &amp; sources</h1>
+    <div class="meta">{{ tenant.name }} <span class="tag">{{ tenant.siem_type }}</span> customer id <span class="mono">{{ customer.external_id }}</span></div></div>
+</div>
+
+{% if blockers %}
+<div class="flash warn"><strong>Not sending:</strong> {{ blockers | join("; ") }}.</div>
+{% else %}
+<div class="flash ok"><strong>Sending.</strong> Changes are delivered by the worker within about a minute; a full snapshot goes out weekly.</div>
+{% endif %}
+
+{% set last = runs[0] if runs else None %}
+<div class="steps" aria-label="Publishing steps">
+  <div><span class="eb">1 · Destination</span>{{ ui.dot("ok", "provisioned") if destination else ui.dot("off", "not provisioned") }}
+    <span class="note">{% if destination %}{{ ui.when(destination.provisioned_at) }} by {{ destination.provisioned_by }}{% else %}needs platform writes{% endif %}</span></div>
+  <div><span class="eb">2 · Delivery</span>{% if retrying %}{{ ui.dot("fail", "retrying") }}{% elif blockers %}{{ ui.dot("off", "held") }}{% else %}{{ ui.dot("ok", "flowing") }}{% endif %}
+    <span class="note">{{ pending }} waiting · {{ sent }} delivered (30 days)</span></div>
+  <div><span class="eb">3 · Verified read-back</span>{% if last and last.verify_status == "ok" %}{{ ui.dot("ok", "matches") }}{% elif last and last.verify_status %}{{ ui.dot("warn", last.verify_status) }}{% else %}{{ ui.dot("off", "no snapshot yet") }}{% endif %}
+    <span class="note">{% if last %}snapshot {{ ui.when(last.delivered_at) if last.delivered_at else "in progress" }}{% else %}first one goes out once it can send{% endif %}</span></div>
+</div>
+
+<div class="split">
+<div class="primary">
+<section class="card"><h2>1. Destination in the SIEM</h2>
+{% if destination %}
+<p style="margin:0 0 8px">Provisioned {{ destination.provisioned_at | utc }} UTC by {{ destination.provisioned_by }}.</p>
+<pre class="mono">{% for k, val in destination.reference.items() %}{{ k }} = {{ val }}
+{% endfor %}{% if destination.secret_encrypted %}delivery key stored (encrypted){% endif %}</pre>
+{% else %}<p class="muted" style="margin:0 0 8px">Not provisioned yet.</p>{% endif %}
+{% if plan %}
+<div class="flash ok" style="margin:12px 0"><strong>Plan (read from the SIEM, nothing changed):</strong>
+<div>Already there: {% for k, val in plan.exists.items() %}<span class="mono">{{ k }}={{ val }}</span>{{ ", " if not loop.last }}{% else %}nothing{% endfor %}</div>
+<div>Would create: {{ plan.to_create | join(", ") or "nothing (ready)" }}</div>
+{% for n in plan.notes %}<div class="note">{{ n }}</div>{% endfor %}</div>
+{% endif %}
+<div class="actions">
+<form method="post" action="/admin/publish/{{ customer.id }}/plan"><input type="hidden" name="csrf" value="{{ csrf }}">
+<button class="ghost" title="Reads the SIEM. Changes nothing.">Check the SIEM (read only)</button></form>
+<form method="post" action="/admin/publish/{{ customer.id }}/provision" data-write data-confirm-title="Provision {{ customer.name }} in {{ tenant.name }}?"
+  data-confirm="This creates whatever the plan lists as missing for {{ customer.name }} in {{ tenant.name }} and stores the delivery key." data-confirm-word="{{ customer.name }}" data-confirm-ok="Provision">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<button class="write" {{ "disabled" if not tenant.allow_writes }}>{{ "Provision (platform write)" if not destination else "Re-provision (platform write)" }}</button></form>
+</div>
+{% if not tenant.allow_writes %}<p class="help">Provisioning and sending need platform writes switched on for {{ tenant.name }} (<a href="/admin#tenants">Operations → Tenants</a>).</p>{% endif %}
+</section>
+
+<section class="card"><h2>2. Delivery</h2>
+<p style="margin:0 0 10px">{{ pending }} event{{ "s" if pending != 1 }} waiting · {{ sent }} delivered (kept 30 days).</p>
+{% if retrying %}<div class="flash error">Delivery is retrying (attempt {{ retrying.attempts }}, next try {{ retrying.next_attempt_at.strftime("%H:%M:%S") }} UTC): {{ retrying.last_error }}</div>{% endif %}
+<form method="post" action="/admin/publish/{{ customer.id }}/snapshot" data-write data-confirm="Queue a full send of {{ customer.name }}'s context to {{ tenant.name }}?" data-confirm-ok="Queue full send">
+<input type="hidden" name="csrf" value="{{ csrf }}"><button class="ghost" {{ "disabled" if blockers }}>Send a full snapshot now</button></form>
+{% if recent %}
+<div class="eb" style="margin:16px 0 8px">Recent events</div>
+<div class="tablewrap scroll"><table><tr><th>#</th><th>Kind</th><th>Record</th><th>Status</th><th>SIEM event id</th></tr>
+{% for o in recent %}<tr><td class="mono">{{ o.id }}</td><td>{{ o.kind }}</td><td>{{ o.payload.message }}</td>
+<td>{{ ui.dot("ok" if o.status == "sent" else "warn" if o.status == "pending" else "off", o.status) }}{% if o.attempts and o.status == "pending" %} <span class="muted">({{ o.attempts }} tries)</span>{% endif %}</td>
+<td class="mono">{{ o.event_id or "—" }}</td></tr>{% endfor %}</table></div>
+{% endif %}
+</section>
+
+<section class="card"><h2>3. Snapshots and read-back verification</h2>
+{% if runs %}
+<div class="tablewrap"><table><tr><th>Snapshot</th><th>Trigger</th><th>Events</th><th>Delivered</th><th>Verified</th></tr>
+{% for r in runs %}<tr><td class="mono">{{ r.id }}</td><td>{{ r.trigger }}</td><td class="num">{{ r.total }}</td>
+<td>{{ ui.when(r.delivered_at) if r.delivered_at else "in progress" }}</td>
+<td>{% if r.verify_status == "ok" %}{{ ui.dot("ok", "ok") }}{% elif r.verify_status %}{{ ui.dot("warn", r.verify_status) }}{% else %}<span class="muted">waiting</span>{% endif %}
+{% if r.verify_detail %}<span class="note">{{ r.verify_detail }}</span>{% endif %}</td></tr>{% endfor %}</table></div>
+{% else %}<p class="muted" style="margin:0">No snapshot yet. The first one goes out as soon as this customer can send.</p>{% endif %}
+</section>
+
+<section class="card"><h2>Preview</h2>
+<p class="help" style="margin-top:-6px">The events a full send would contain right now (first 20). Nothing is queued or sent.</p>
+{% if events is not none %}
+{% for e in events %}<details><summary>{{ e.message }}</summary><pre class="mono">{{ pretty(e) }}</pre></details>{% endfor %}
+{% if not events %}<p>No curated context yet.</p>{% endif %}
+{% else %}<p style="margin:0"><a class="btn ghost sm" href="?preview=1">Show preview</a></p>{% endif %}
+</section>
+</div>
+
+<aside class="aside">
+<section class="card" id="pilot"><h2>AI agent pilot</h2>
+<p class="help" style="margin-top:-6px">Is this customer ready for the SIEM's AI agent to use MasterBlaster context? <a href="/admin/tenants/{{ tenant.id }}/agents">AI agents for {{ tenant.name }}</a>.</p>
+<ul class="checklist">{% for c in readiness %}<li>{{ ui.dot("ok" if c.ok else "off", "") }}<div>{{ c.check }}<span class="note">{{ c.detail }}</span></div></li>{% endfor %}</ul>
+{% if evidence %}
+{% if evidence.supported %}
+<p><strong>Last {{ evidence.days }} days:</strong> {{ evidence.alerts }} alert(s), {{ evidence.with_verdict }} with a verdict ({% for k, n in evidence.verdicts_by.items() %}{{ k }}: {{ n }}{{ ", " if not loop.last }}{% endfor %}), <strong>{{ evidence.citing_masterblaster }}</strong> citing MasterBlaster context.</p>
+{% for e in evidence.examples %}<details><summary>{{ e.short_id }} · {{ e.title }} · {{ e.verdict }}</summary><p class="muted">{{ e.analysis }}</p></details>{% endfor %}
+{% else %}<p class="muted">{{ evidence.note }}</p>{% endif %}
+{% else %}<p style="margin:8px 0 0"><a href="?evidence=1#pilot">Collect pilot evidence</a> <span class="help">(read only: the agent's verdicts on this customer's alerts)</span></p>{% endif %}
+</section>
+
+<section class="card" id="sources"><h2>Direct sources (read only)</h2>
+<p class="help" style="margin-top:-6px">BloodHound (Active Directory, and Entra ID through AzureHound) is pulled on the customer's context loop. Each pull becomes a posture snapshot; differences become posture changes, judged against business context and published once. The first pull is a silent baseline.</p>
+{% for src in sources %}
+<div style="border-top:1px solid var(--line-2);padding:12px 0">
+  <div class="actions" style="justify-content:space-between"><div><strong>{{ src.name }}</strong> <span class="tag">{{ ui.label(src.kind) }}</span></div>
+    {{ ui.dot("ok" if src.enabled and not src.last_error else "fail" if src.last_error else "off", "enabled" if src.enabled else "disabled") }}</div>
+  <div class="note mono">{% for k, val in src.settings.items() if k != "membership_alerts" %}{{ k }}={{ val }}{{ "; " if not loop.last }}{% endfor %}</div>
+  <div class="note">{% if src.last_run %}Last pull {{ ui.when(src.last_run) }}{% if not src.last_error %} · {% for k in ("facts", "changes", "baseline", "complete", "held_removals") %}{% if k in src.last_stats %}{{ ui.label(k) }}: {{ src.last_stats[k] }} · {% endif %}{% endfor %}{% endif %}{% else %}Never pulled{% endif %}</div>
+  {% if src.last_error %}<div class="flash error" style="margin:8px 0 0">{{ src.last_error }}</div>{% endif %}
+  {% if src.kind == "bloodhound_ce" %}<form method="post" action="/admin/sources/{{ src.id }}/membership-alerts"><input type="hidden" name="csrf" value="{{ csrf }}">
+  <label for="ma-{{ src.id }}">Alert on group membership changes</label>
+  <select id="ma-{{ src.id }}" name="membership_alerts" data-autosubmit>{% for value, text in membership_options.items() %}
+  <option value="{{ value }}" {{ "selected" if (src.settings.membership_alerts or "all") == value }}>{{ text }}</option>{% endfor %}</select>
+  <noscript><button class="ghost">Save</button></noscript></form>{% endif %}
+  <div class="actions" style="margin-top:8px">
+    <form method="post" action="/admin/sources/{{ src.id }}/run"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="ghost sm" {{ "disabled" if not src.enabled }}>Pull now</button></form>
+    <form method="post" action="/admin/sources/{{ src.id }}/enabled"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="enabled" value="{{ 'false' if src.enabled else 'true' }}"><button class="ghost sm">{{ "Disable" if src.enabled else "Enable" }}</button></form>
+  </div>
+</div>
+{% endfor %}
+<details {{ "open" if not sources }}><summary>Add BloodHound CE</summary>
+<form method="post" action="/admin/publish/{{ customer.id }}/sources"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="kind" value="bloodhound_ce">
+<label for="bh_name">Name</label><input id="bh_name" name="name" value="BloodHound">
+<label for="bh_url">BloodHound URL</label><input id="bh_url" name="url" type="url" required placeholder="https://bloodhound.example:8080">
+<label for="bh_tid">API token id</label><input id="bh_tid" name="token_id" required autocomplete="off">
+<label for="bh_key">API token key</label><input id="bh_key" name="token_key" type="password" required autocomplete="off">
+<label for="bh_stale">Ignore objects not seen for (days)</label><input id="bh_stale" name="stale_days" type="number" min="1" value="30">
+<label for="bh_ma">Alert on group membership changes</label><select id="bh_ma" name="membership_alerts">{% for value, text in membership_options.items() %}<option value="{{ value }}">{{ text }}</option>{% endfor %}</select>
+<p style="margin:12px 0 0"><button>Add BloodHound</button></p></form></details>
+</section>
+</aside>
+</div>
+{% endblock %}

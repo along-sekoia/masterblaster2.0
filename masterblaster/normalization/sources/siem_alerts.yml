@@ -1,0 +1,40 @@
+# The SIEM's own alerts and the assets they name (schema: masterblaster/schema/alert.yml, docs/ALERT_SCHEMA.md).
+# Read from the SIEM's alert API on the context loop, not from events: each API object is flattened to dotted keys
+# before mapping. One block per SIEM; the collection code (machine/alert_links.py) reads only the canonical fields.
+source: siem_alerts
+title: SIEM alerts
+
+siems:
+  sekoia:
+    # GET /v1/sic/alerts (items) and GET /v2/asset-management/assets/{uuid}
+    # Verified 2026-11-22 on live Sekoia data (pilot community): same alerts and assets as the replaced connector code.
+    status: verified
+    collect_with: alert
+    recognize: {field: uuid, exists: true}
+    records:
+      alert:
+        when: {field: short_id, exists: true}             # an alert, not an asset (both carry a uuid)
+        fields:
+          alert_id: {from: uuid}
+          short_id: {from: short_id}
+          title: {from: title}
+          rule: {from: rule.name}
+          urgency: {from: [urgency.current_value, urgency.value], transform: int}
+          state:                                         # Sekoia: Pending, Acknowledged, Ongoing are being worked
+            from: status.name
+            map: {closed: closed, rejected: closed}
+            map_only: true
+            default: open
+          status: {from: status.name}
+          created_at: {from: created_at, transform: timestamp}
+          updated_at: {from: updated_at, transform: timestamp}
+          last_seen: {from: last_seen_at, transform: timestamp}
+          asset_ids: {from: assets, transform: str_list}
+
+      alert_asset:
+        when: {field: short_id, exists: false}
+        fields:
+          asset_id: {from: uuid}
+          name: {from: name}
+          asset_type: {from: type, map: {host: host, account: account}, map_only: true, default: other}
+          identifiers: {fn: {name: values_under, args: [props]}}

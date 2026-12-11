@@ -1,0 +1,43 @@
+# TLS reverse proxy in front of the app. Rendered by the nginx image (envsubst) from HTTPS_PORT.
+
+server {
+    listen 80;
+    listen [::]:80;
+    server_name _;
+    # Plain HTTP only redirects to HTTPS
+    return 301 https://$host:${HTTPS_PORT}$request_uri;
+}
+
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    http2 on;
+    server_name _;
+
+    ssl_certificate     /etc/nginx/certs/tls.crt;
+    ssl_certificate_key /etc/nginx/certs/tls.key;
+    ssl_protocols       TLSv1.2 TLSv1.3;
+    ssl_prefer_server_ciphers off;
+    ssl_session_cache   shared:TLS:10m;
+    ssl_session_timeout 1h;
+
+    server_tokens off;
+    client_max_body_size 50m;   # workbook uploads
+
+    add_header X-Content-Type-Options nosniff always;
+    add_header X-Frame-Options DENY always;
+    add_header Referrer-Policy same-origin always;
+
+    # Re-resolve "app" through Docker's DNS so a rebuilt app container (new IP) is picked up
+    resolver 127.0.0.11 valid=10s ipv6=off;
+    set $upstream http://api:8000;
+
+    location / {
+        proxy_pass $upstream;
+        proxy_http_version 1.1;
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_read_timeout 300s;   # large imports
+    }
+}

@@ -1,0 +1,79 @@
+# Endpoint events in ECS: processes, network connections and log-ons from any intake the SIEM parses into standard
+# ECS fields (on Sekoia: Microsoft Defender XDR, Windows event logs, Sysmon, and most EDRs' formats).
+#
+# A GENERIC source (fallback: true): it reads only the events no other source claims for the same stream. An EDR
+# whose events need their own mapping (CrowdStrike Falcon: crowdstrike_falcon.yml) takes its events over by having
+# a file of its own; nothing here changes. An EDR that Sekoia already parses into ECS needs no file at all.
+#
+# Verified 2026-11-21/22 on live Sekoia data (pilot community) as the hand-written mapping it replaces (1.x
+# sekoia_common.py, built from real events): records identical event by event (tests/test_sekoia_telemetry.py).
+source: ecs_endpoint
+title: Endpoint events in ECS (Defender XDR, Windows logs, any EDR parsed to ECS)
+
+siems:
+  sekoia:
+    status: verified
+    fallback: true
+    recognize: {field: event.category, exists: true}
+    raw_terms:                                  # one search job each, in this order (raw path only)
+      process_start:
+        - 'event.category:"process"'
+      network_connection:
+        - 'event.category:"network"'
+      authentication:                           # Defender log-ons first: the broad term also matches millions of
+        - 'event.dataset:"device_logon_events"' # Office 365 log-ins and would starve them
+        - 'event.category:"authentication" AND NOT event.dataset:"device_logon_events" AND NOT azuread.category:"SignInLogs" AND NOT azuread.category:"NonInteractiveUserSignInLogs" AND NOT azuread.category:"ServicePrincipalSignInLogs" AND NOT azuread.category:"ManagedIdentitySignInLogs" AND NOT azuread.category:"UserRiskEvents"'
+    records:
+      process:
+        when: {field: event.category, eq: process}
+        fields:
+          host_id: {from: [host.id, agent.id, crowdstrike.host_id, host.name, log.hostname], default: unknown-host}
+          host_name: {from: [host.name, log.hostname], default: unknown-host}
+          os: {from: host.os.type}
+          image_path: {from: [process.executable, process.name], default: unknown}
+          parent_path: {from: [process.parent.executable, process.parent.name]}
+          user_name: {from: user.name}
+          account:                              # links the host to the person; built-in and machine accounts are not people
+            fn:
+              name: domain_account
+              args: {user: user.name, domain: user.domain, upn_as_is: true, skip_machine: true,
+                     skip_domains: [nt authority, window manager, font driver host, nt service]}
+          command_line: {from: process.command_line}
+          hash_sha256: {from: [process.hash.sha256, file.hash.sha256]}
+
+      network_connection:                       # a connection needs a local port: events without one make no record
+        when:
+          all:
+            - {field: event.category, eq: network}
+            - any: [{field: source.port, exists: true}, {field: server.port, exists: true}]
+        fields:
+          host_id: {from: [host.id, agent.id, crowdstrike.host_id, host.name, log.hostname], default: unknown-host}
+          host_name: {from: [host.name, log.hostname], default: unknown-host}
+          os: {from: host.os.type}
+          local_ip: {from: [source.ip, server.ip], transform: str}
+          local_port: {from: [source.port, server.port], transform: int}
+          remote_ip: {from: [destination.ip, client.ip], transform: str}
+          remote_port: {from: [destination.port, client.port], transform: int}
+          direction: {from: network.direction, default: inbound}
+          process_name: {from: process.name}
+
+      logon:                                    # Windows 4624 / 4625 (numeric LogonType), Defender DeviceLogonEvents
+        when:                                   # (friendly names); Entra's own events are never log-ons
+          all:
+            - {field: event.category, eq: authentication}
+            - {field: azuread.category, exists: false}
+        fields:
+          account:
+            fn: {name: domain_account, args: {user: user.target.name, domain: [user.target.domain, user.domain]}}
+          host_id: {from: [host.id, agent.id, crowdstrike.host_id, host.name, log.hostname], default: unknown-host}
+          host_name: {from: [host.name, log.hostname], default: unknown-host}
+          source_host: {from: action.properties.WorkstationName, null_values: ["-"]}
+          logon_type:                           # numeric or friendly name; anything else (CrowdStrike's placeholder 0) is unknown
+            from: action.properties.LogonType
+            match: compact
+            map: {2: 2, 3: 3, 4: 4, 5: 5, 7: 7, 8: 8, 9: 9, 10: 10, 11: 11, 12: 12, 13: 13,
+                  interactive: 2, network: 3, batch: 4, service: 5, unlock: 7, networkcleartext: 8,
+                  newcredentials: 9, remoteinteractive: 10, cachedinteractive: 11, cachedremoteinteractive: 12,
+                  cachedunlock: 13}
+            map_only: true
+          outcome: {from: event.outcome, map: {success: success}, map_only: true, default: failure, missing: success}

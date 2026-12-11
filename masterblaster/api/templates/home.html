@@ -1,0 +1,52 @@
+{% extends "base.html" %}{% import "_ui.html" as ui %}
+{% set nav = "customers" %}
+{% block title %}Customers · MasterBlaster 2.0{% endblock %}{% block crumbs %}<span class="sep">/</span><span class="here">All customers</span>{% endblock %}{% block body %}
+<div class="page-head">
+  <div><div class="eb">{{ "SOC" if ctx.is_soc else "Your customers" }}</div><h1>Customers</h1></div>
+  {% if choices %}
+  <form class="row" method="get" action="/" id="tenant-picker" style="min-width:280px">
+    <div><label for="tenant">Tenant</label>
+    <select id="tenant" name="tenant" data-autosubmit>{% for c in choices %}
+      <option value="{{ c.id }}" {{ "selected" if chosen and c.id == chosen.id }}>{{ c.name }} · {{ c.customers }} customer{{ "s" if c.customers != 1 }}</option>{% endfor %}
+    </select></div>
+    <noscript><button class="ghost">Show</button></noscript>
+  </form>
+  {% endif %}
+</div>
+
+{% if not choices %}
+<div class="empty">No customers yet.{% if ctx.role == "admin" %} Connect a SIEM in <a href="/admin#tenants">Operations</a>: its customers appear here.{% else %} Ask your SOC to assign customers to your organisation.{% endif %}</div>
+{% elif chosen %}
+<div class="stats">
+  <div class="stat"><span class="eb">Customers</span><span class="big">{{ stats.total }}</span>
+    <span class="note">via {{ chosen.tenant.name }}{% if chosen.siem_type not in chosen.tenant.name | lower %} ({{ chosen.siem_type | capitalize }}){% endif %}</span></div>
+  <div class="stat"><span class="eb">Business context coverage</span><span class="big">{{ stats.coverage ~ "%" if stats.coverage is not none else "—" }}</span>
+    <div class="meter" aria-hidden="true"><span style="width:{{ stats.coverage or 0 }}%"></span></div><span class="note">hosts and identities with labels</span></div>
+  <div class="stat"><span class="eb">Collecting telemetry</span><span class="big">{{ stats.collecting }}</span><span class="note">of {{ stats.total }}</span></div>
+  <div class="stat"><span class="eb">Publishing</span><span class="big">{{ stats.publishing }}</span><span class="note">context sent to the SIEM</span></div>
+  {% if pending %}<a class="stat gap" href="/approvals"><span class="eb">Approvals waiting</span><span class="big">{{ pending }}</span><span class="note">change{{ "s" if pending != 1 }} for the SOC to decide</span></a>{% endif %}
+</div>
+
+{% if stats.total %}
+<div class="row" style="margin-bottom:12px">
+  <div><label for="customer-filter">Find a customer</label><input id="customer-filter" type="search" placeholder="name or id" autocomplete="off" data-filter="tr[data-customer]"></div>
+  <div class="shrink" style="padding-bottom:9px"><label class="check"><input type="checkbox" id="active-only" data-filter-active="tr[data-customer]"> only publishing or collecting</label></div>
+  {% if ctx.role == "admin" %}<a class="btn ghost shrink" href="/admin?tenant={{ chosen.id }}#customers">Manage in Operations</a>{% endif %}
+</div>
+<div class="tablewrap"><table>
+<tr><th>Customer</th>{% if ctx.is_soc %}<th>Curated by</th>{% endif %}<th>Coverage</th><th>Telemetry</th><th>Publishing</th></tr>
+{% for customer, partner in rows %}{% set cv = cover.get(customer.id, {}) %}
+<tr data-customer data-search="{{ (customer.name ~ ' ' ~ customer.external_id) | lower }}" data-active="{{ '1' if customer.enabled or customer.collect_enabled else '0' }}">
+<td><a href="/customers/{{ customer.id }}"><strong>{{ customer.name }}</strong></a><span class="note mono">{{ customer.external_id }}</span></td>
+{% if ctx.is_soc %}<td>{{ partner.name if partner else "SOC only" }}</td>{% endif %}
+<td style="min-width:160px">{% if cv.total %}<div class="actions" style="gap:10px"><div class="meter" style="flex:1;margin:0" aria-hidden="true"><span style="width:{{ cv.pct }}%"></span></div><span class="num">{{ cv.pct }}%</span></div>
+  <span class="note">{{ cv.labelled }} of {{ cv.total }} labelled</span>{% else %}<span class="muted">nothing seen yet</span>{% endif %}</td>
+<td>{{ ui.dot("ok", "collecting") if customer.collect_enabled else ui.dot("off", "off") }}</td>
+<td>{{ ui.dot("ok", "publishing") if customer.enabled else ui.dot("off", "off") }}</td></tr>
+{% endfor %}</table></div>
+<p class="muted" id="no-match" hidden>No customer matches.</p>
+{% else %}
+<div class="empty">This connection has no customers yet.{% if ctx.role == "admin" %} Use <em>Sync customers</em> in <a href="/admin#tenants">Operations</a>.{% endif %}</div>
+{% endif %}
+{% endif %}
+{% endblock %}

@@ -1,0 +1,46 @@
+# Google Workspace Reports API, "login" application (sign-ins, challenges, account warnings).
+# DRAFT (2026-11-22): written from Sekoia's "Google Workspace / ChromeOS" intake format definition, not yet checked
+# against real events. That parser has no stage for the login application: the user, address and event name are
+# normalized (user.email, source.ip, event.action), but login type, challenge (MFA) method and the suspicious flag
+# stay in the generic parameter list google.report.parameters_all, read here with the list_param function.
+# Google reports carry no user agent.
+source: google_workspace
+title: Google Workspace (login audit)
+platform: google_workspace
+
+siems:
+  sekoia:                                   # intake format "Google Workspace / ChromeOS"
+    status: draft
+    collect_with: sign_in
+    dialects: ["google workspace / chromeos"]   # its intake dialect: one count answers presence for all sources
+    recognize:
+      all:
+        - {field: sekoiaio.intake.dialect, eq: google workspace / chromeos}
+        - {field: network.application, eq: login}
+    raw_terms:
+      - 'network.application:"login"'
+    records:
+      sign_in:
+        when: {field: event.action, in: [login_success, login_failure]}
+        fields:
+          identity: {from: [user.email, user.id]}
+          sign_in_type: interactive
+          country: {from: [source.geo.country_iso_code, source.geo.country_name], transform: country}
+      risk:                                 # Google's own warnings about the account
+        when:
+          field: event.action
+          in: [suspicious_login, suspicious_login_less_secure_app, suspicious_programmatic_login, leaked_password,
+               account_disabled_hijacked, account_disabled_spamming_through_relay, gov_attack_warning]
+        fields:
+          identity: {from: [user.email, user.id]}
+          risk_type: {from: event.action}
+          level:
+            from: event.action
+            map: {gov_attack_warning: high, account_disabled_hijacked: high, leaked_password: high,
+                  suspicious_login: medium, suspicious_programmatic_login: medium,
+                  suspicious_login_less_secure_app: medium, account_disabled_spamming_through_relay: medium}
+            map_only: true
+            default: medium
+          state: atRisk
+          ip_address: {from: source.ip}
+          country: {from: [source.geo.country_iso_code, source.geo.country_name], transform: country}

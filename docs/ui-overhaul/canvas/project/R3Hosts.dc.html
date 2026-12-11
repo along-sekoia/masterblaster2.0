@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Hosts</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/sekoia/tokens.css">
+<link rel="stylesheet" href="ds/sekoia/components/bundle.css">
+<script src="ds/sekoia/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#212223}a:hover{color:#0051df}
+.hr:hover{background:#f7f7f7}
+</style>
+</helmet>
+<div style="min-height: 900px; display: flex; background: var(--white); color: var(--ink); font-family: var(--font-body); font-size: 14px;">
+  <div style="flex: 0 0 auto; display: flex; align-items: stretch; background: #f7f7f7; border-right: 1px solid #eceef0;">
+    <dc-import name="R3Nav" active="hosts" hint-size="232px,900px"></dc-import>
+  </div>
+
+  <div style="flex: 1 1 560px; min-width: 0;">
+    <header style="display: flex; align-items: center; gap: var(--space-xs); height: 56px; padding: 0 var(--space-xl); border-bottom: 1px solid var(--grey-100); font-size: 13.5px;">
+      <button style="display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 8px; margin-left: -8px; border: 0; border-radius: var(--radius-sm); background: none; font: 500 13.5px var(--font-body); color: var(--ink-muted); cursor: pointer;">Mercator Conseil<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m7 15 5 5 5-5M7 9l5-5 5 5"/></svg></button>
+      <span style="color: var(--grey-300);">/</span>
+      <span style="font-weight: 600;">Hosts</span>
+    </header>
+
+    <main style="max-width: 1160px; padding: var(--space-xl);">
+      <div style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--space-m); margin-bottom: var(--space-l);">
+        <div>
+          <h1 class="sk-h3" style="font-size: 38px;">Hosts</h1>
+          <p style="margin: var(--space-xs) 0 0; color: var(--ink-muted);">412 seen in the last 30 days · 301 labelled</p>
+        </div>
+        <x-import component-from-global-scope="SekoiaDesignSystem_495c0c.Button" variant="outline" size="sm">Add a host</x-import>
+      </div>
+
+      <div style="display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-l); border-bottom: 1px solid var(--border); margin-bottom: var(--space-xs);">
+        <nav aria-label="Views" style="display: flex; gap: var(--space-l); font-size: 14px;">
+          <a href="#" style="padding: 10px 0; text-decoration: none; font-weight: 600; border-bottom: 2px solid var(--ink); margin-bottom: -1px;">Needs attention <span style="color: var(--warning-700);">9</span></a>
+          <a href="#" style="padding: 10px 0; text-decoration: none; color: var(--ink-muted);">Tier 0 and critical <span>29</span></a>
+          <a href="#" style="padding: 10px 0; text-decoration: none; color: var(--ink-muted);">Unlabelled <span>111</span></a>
+          <a href="#" style="padding: 10px 0; text-decoration: none; color: var(--ink-muted);">All <span>412</span></a>
+        </nav>
+        <label style="margin-left: auto; display: flex; align-items: center; gap: var(--space-xs); width: 260px; height: 34px; padding: 0 var(--space-s); border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--ink-muted); margin-bottom: 6px;">
+          <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          <input aria-label="Filter hosts" placeholder="Filter by name, role or owner" style="flex: 1; border: 0; outline: none; font: 400 13px var(--font-body);">
+        </label>
+      </div>
+
+      <div style="display: grid; grid-template-columns: minmax(0, 2fr) 96px minmax(0, 1.2fr) 96px minmax(0, 1.6fr) 96px; gap: var(--space-s); padding: var(--space-xs) var(--space-s); font-family: var(--font-eyebrow); font-weight: 600; font-size: 11px; letter-spacing: .07em; text-transform: uppercase; color: var(--ink-muted);">
+        <span>Host</span><span>Criticality</span><span>Role</span><span>Accounts</span><span>Needs attention</span><span style="text-align: right;">Last seen</span>
+      </div>
+      <sc-for list="{{rows}}" as="r" hint-placeholder-count="9">
+        <a class="hr" href="R3Host.dc.html" style="display: grid; grid-template-columns: minmax(0, 2fr) 96px minmax(0, 1.2fr) 96px minmax(0, 1.6fr) 96px; gap: var(--space-s); align-items: center; padding: 11px var(--space-s); border-top: 1px solid var(--grey-100); text-decoration: none; color: var(--ink);">
+          <span style="font-weight: 500;">{{r.name}}</span>
+          <span style="{{r.critStyle}}">{{r.crit}}</span>
+          <span style="color: var(--ink-muted);">{{r.role}}</span>
+          <span style="color: var(--ink-muted);">{{r.accts}}</span>
+          <span style="{{r.needStyle}}">{{r.need}}</span>
+          <span style="color: var(--ink-muted); text-align: right;">{{r.seen}}</span>
+        </a>
+      </sc-for>
+    </main>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const crit = { 'Tier 0': 'color:#7f0962;font-weight:600', Critical: 'color:#7f0962', High: 'color:#212223', Standard: 'color:#6f7376', '—': 'color:#c2c5c8' };
+    const rows = [
+      ['dc01.mercator.local', 'Tier 0', 'Domain controller', '23', '2 logons not covered', '4 min ago'],
+      ['pki-root', '—', 'Not labelled · looks like a CA', '4', 'Probably Tier 0: label it', '1 h ago'],
+      ['sql-prod-01', 'Critical', 'Database', '8', '1 logon not covered', '12 min ago'],
+      ['fs-02', 'High', 'File server', '41', 'svc_backup logon not covered', '2 h ago'],
+      ['dc02.mercator.local', 'Tier 0', 'Domain controller', '19', 'Delegation not declared', '6 min ago'],
+      ['exch-01', 'Critical', 'Mail', '12', 'New listener on 8443', '30 min ago'],
+      ['jump-01', 'High', 'Admin jump host', '6', 'Window ends Friday', '1 d ago'],
+      ['web-dmz-03', 'High', 'Public web', '3', 'Exposure changed to public', '3 h ago'],
+      ['laptop-32d21876', 'Standard', 'Workstation', '2', 'Admin logged on', '5 h ago']
+    ];
+    return {
+      rows: rows.map(([name, c, role, accts, need, seen]) => ({ name, crit: c, role, accts, need, seen,
+        critStyle: crit[c] + ';font-size:13px',
+        needStyle: 'color:#d03a00;font-size:13px' }))
+    };
+  }
+}
+</script>
+</body>
+</html>

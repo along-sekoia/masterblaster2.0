@@ -1,0 +1,38 @@
+{% extends "base.html" %}{% set nav = "operations" %}{% block title %}AI agents · {{ tenant.name }} · MasterBlaster 2.0{% endblock %}{% block crumbs %}<span class="sep">/</span><a href="/admin#tenants">Operations</a><span class="sep">/</span><span class="here">Tenants</span>{% endblock %}{% block body %}
+<h1>AI agents: {{ tenant.name }}</h1>
+<p class="sub">How the SIEM's AI agent ({{ "Sekoia Roy" if tenant.siem_type == "sekoia" else "Elastic AI Assistant" if tenant.siem_type == "elastic" else tenant.siem_type }}) and analysts find and read MasterBlaster context. Queries are written in this SIEM's syntax. Guidance version {{ guidance_version }}.</p>
+
+<div class="panel"><h2>1. Agent instructions</h2>
+{% if tenant.siem_type == "sekoia" %}
+<p>Roy's Instructions have no public API. Copy the text below into <strong>Settings → AI agents → Alert/Case Investigation → Instructions</strong> (workspace, or a community for a pilot), and paste it again when the guidance version changes.</p>
+{% elif guidance_apply %}
+<p>Stored as an Elastic Security AI Assistant system prompt named "MasterBlaster context". Needs an Enterprise licence (or trial) and an LLM connector in Kibana.</p>
+{% if tenant.allow_writes %}<form method="post" action="/admin/tenants/{{ tenant.id }}/agents/apply" data-write data-confirm="This WRITES the agent guidance to {{ tenant.name }}'s AI Assistant. Continue?"><input type="hidden" name="csrf" value="{{ csrf }}"><button>Apply to the AI Assistant (platform write)</button></form>
+{% else %}<p class="flash warn">Platform writes are off for {{ tenant.name }}: copy the text, or turn writes on to apply it.</p>{% endif %}
+{% endif %}
+<p><button class="ghost" type="button" data-copy="instructions">Copy</button></p>
+<textarea id="instructions" readonly rows="18" class="mono">{{ instructions }}</textarea>
+</div>
+
+<div class="panel" id="runbooks"><h2>2. Rule runbooks</h2>
+{% if runbooks %}
+<p>MasterBlaster adds a managed block (Legitimate scenarios / Investigation questions) to the runbooks of the rules you choose. Everything else in a runbook is left untouched, and the previous text of every changed runbook is kept in the audit log.</p>
+<details><summary>The block</summary><pre class="mono" style="white-space:pre-wrap">{{ runbook_block }}</pre></details>
+{% if rules is none %}<p><a href="?load_rules=1#runbooks">Load the rules from {{ tenant.name }} (read only)</a></p>
+{% elif not rules %}<p>No rules found.</p>
+{% else %}
+<p><strong>Settings:</strong> one switch per rule. On adds MasterBlaster's block to that rule's runbook; off removes it.{% if not tenant.allow_writes %} Platform writes are off for {{ tenant.name }}: switches are saved and applied once they are on.{% endif %}</p>
+{% if tenant.allow_writes and runbook_on %}<form method="post" action="/admin/tenants/{{ tenant.id }}/agents/runbooks/sync" data-write data-confirm="This WRITES the runbooks of every rule with a saved choice in {{ tenant.name }}. Continue?"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="ghost">Apply saved choices to {{ tenant.name }}</button></form>{% endif %}
+<div class="tablewrap" style="max-height:480px;overflow:auto"><table><tr><th>Rule</th><th>Rule enabled</th><th>MasterBlaster block</th><th></th></tr>
+{% for r in rules %}{% set on = runbook_on.get(r.uuid) %}<tr><td>{{ r.name }}</td><td>{{ "yes" if r.enabled else "no" }}</td>
+<td>{% if on %}<span class="pill s-active">on</span>{% else %}<span class="muted">off</span>{% endif %}</td>
+<td><form method="post" action="/admin/tenants/{{ tenant.id }}/agents/runbooks/toggle"{% if tenant.allow_writes %} data-write data-confirm="This WRITES the runbook of {{ r.name }} in {{ tenant.name }}. Continue?"{% endif %}>
+<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="rule" value="{{ r.uuid }}"><input type="hidden" name="on" value="{{ 'false' if on else 'true' }}">
+<button class="ghost">Turn {{ "off" if on else "on" }}</button></form></td></tr>{% endfor %}
+</table></div>{% endif %}
+{% else %}
+<p>{{ tenant.siem_type }} has no per-rule runbooks; the instructions above carry everything.</p>
+<pre class="mono" style="white-space:pre-wrap">{{ runbook_block }}</pre>
+{% endif %}
+</div>
+{% endblock %}

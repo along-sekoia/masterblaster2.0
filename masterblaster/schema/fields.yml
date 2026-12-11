@@ -1,0 +1,108 @@
+# Single source of truth for MasterBlaster's custom event fields (masterblaster.context.*).
+# Events are ECS + these fields. Each SIEM connector GENERATES its artefacts from this file
+# (Sekoia: custom format taxonomy + parser; Elastic: index template mappings + ingest pipeline).
+# Types: keyword, text, long, float, boolean, date, ip, array (of keywords), object.
+# `since`: schema version that introduced the field. v1 = fields already proven live in production.
+
+version: 4
+namespace: masterblaster.context
+
+# Standard ECS fields the SIEM formats can parse. MasterBlaster events populate ONLY the lookup fields (related.*)
+# plus event / organization / message: never host.*, user.*, process.* (SIEM detection rules match those and would
+# alert on MasterBlaster's own context events). process.name / user.* / host.* stay declared so formats already
+# deployed remain valid; nothing fills them.
+ecs:
+  - {name: "@timestamp", type: date}
+  - {name: message, type: text}
+  - {name: event.kind, type: keyword}
+  - {name: event.dataset, type: keyword}
+  - {name: event.action, type: keyword}
+  - {name: organization.name, type: keyword}
+  - {name: organization.id, type: keyword}
+  - {name: process.name, type: keyword}
+  - {name: user.name, type: keyword}
+  - {name: user.email, type: keyword}
+  - {name: host.name, type: keyword}
+  - {name: host.ip, type: ip}
+  - {name: related.ip, type: ip}
+  - {name: related.hosts, type: keyword}
+  - {name: related.user, type: keyword}
+
+fields:
+  # --- record identity & lifecycle (v1) -------------------------------------------------------------------------
+  - {name: masterblaster.context.schema_version, type: long, since: 1, description: Event schema version}
+  - {name: masterblaster.context.record_id, type: keyword, since: 1, description: "Stable ID of the record; the newest version per record_id wins"}
+  - {name: masterblaster.context.version, type: long, since: 1, description: Monotonic version of the record}
+  - {name: masterblaster.context.type, type: keyword, since: 1, description: "Event type: business record types, identity_profile, asset_profile, blast_radius, posture_change, digest, snapshot_marker"}
+  - {name: masterblaster.context.subtype, type: keyword, since: 1, description: Type-specific subtype (e.g. application trust, identity type, asset role)}
+  - {name: masterblaster.context.state, type: keyword, since: 1, description: "Precomputed validity: active, pending, scheduled, expired, closed, revoked"}
+  - {name: masterblaster.context.is_active, type: boolean, since: 1, description: True only when state is active}
+  - {name: masterblaster.context.value, type: keyword, since: 1, description: The entity or note the record is about}
+  - {name: masterblaster.context.notes, type: text, since: 1, description: Analyst or partner notes}
+  - {name: masterblaster.context.guidance, type: text, since: 1, description: Plain-language instruction for analysts and the SIEM's AI agent}
+  - {name: masterblaster.context.summary, type: keyword, since: 1, description: One-line human summary}
+  - {name: masterblaster.context.match_keys, type: array, since: 1, description: "Every lowercase form of the entity (names, user forms, IPs, hosts, case ids) for exact matching"}
+  - {name: masterblaster.context.sekoia_ids, type: array, since: 1, description: "Legacy (v1): SIEM case/alert ids referenced by the record; superseded by case_ids"}
+  - {name: masterblaster.context.case_number, type: keyword, since: 1, description: SIEM case id (case records)}
+  - {name: masterblaster.context.case_rule, type: keyword, since: 1, description: Detection rule of the case}
+  - {name: masterblaster.context.valid_from, type: date, since: 1, description: Start of validity}
+  - {name: masterblaster.context.valid_until, type: date, since: 1, description: End of validity}
+  - {name: masterblaster.context.author, type: keyword, since: 1, description: Who created the record}
+  - {name: masterblaster.context.created_at, type: date, since: 1, description: Record creation time}
+  - {name: masterblaster.context.updated_at, type: date, since: 1, description: Last change time}
+  - {name: masterblaster.context.updated_by, type: keyword, since: 1, description: Who last changed the record}
+  - {name: masterblaster.context.client, type: keyword, since: 1, description: Customer name}
+  - {name: masterblaster.context.partner, type: keyword, since: 1, description: MSP partner of the customer}
+  - {name: masterblaster.context.sync_type, type: keyword, since: 1, description: "delta (sent on change) or snapshot (weekly full send)"}
+  - {name: masterblaster.context.snapshot_id, type: keyword, since: 1, description: Snapshot this event belongs to}
+  - {name: masterblaster.context.snapshot_seq, type: long, since: 1, description: Position of the record in its snapshot}
+  - {name: masterblaster.context.snapshot_total, type: long, since: 1, description: Number of records in the snapshot}
+  - {name: masterblaster.context.digest.whitelist, type: array, since: 1, description: "Legacy (v1): active approved applications (digest)"}
+  - {name: masterblaster.context.digest.blacklist, type: array, since: 1, description: "Legacy (v1): active prohibited applications (digest)"}
+  - {name: masterblaster.context.digest.it_users, type: array, since: 1, description: Known IT administrators (digest)}
+  - {name: masterblaster.context.digest.executives, type: array, since: 1, description: Executives / VIPs (digest)}
+  - {name: masterblaster.context.digest.users, type: array, since: 1, description: Other known users (digest)}
+  - {name: masterblaster.context.digest.systems, type: array, since: 1, description: Known systems (digest)}
+  - {name: masterblaster.context.digest.scanners, type: array, since: 1, description: Scanners (digest)}
+  - {name: masterblaster.context.digest.important, type: array, since: 1, description: Active time-bound notes (digest)}
+  - {name: masterblaster.context.digest.open_cases, type: array, since: 1, description: Open SIEM cases tracked by the SOC (digest)}
+
+  # --- v2: SIEM-neutral identity of the event's customer ----------------------------------------------------------
+  - {name: masterblaster.context.customer_id, type: keyword, since: 4, description: "MasterBlaster customer id (v2-v3: scope_id)"}
+  - {name: masterblaster.context.case_ids, type: array, since: 2, description: SIEM case/alert ids referenced by the record}
+
+  # --- v2: business vocabulary ----------------------------------------------------------------------------------
+  - {name: masterblaster.context.criticality, type: keyword, since: 2, description: "tier0, critical, high, standard, low"}
+  - {name: masterblaster.context.asset_role, type: keyword, since: 2, description: Business view of the asset role}
+  - {name: masterblaster.context.identity_type, type: keyword, since: 2, description: "standard_user, it_admin, executive_vip, service_account, shared_account, break_glass, msp_technician, vendor, contractor"}
+  - {name: masterblaster.context.sensitivity, type: array, since: 2, description: Data sensitivity classes held by the asset/application}
+  - {name: masterblaster.context.trust, type: keyword, since: 2, description: "Application trust: approved, prohibited, under_review"}
+
+  # --- v2: correlation (expected / impact / severity) -------------------------------------------------------------
+  - {name: masterblaster.context.expected, type: boolean, since: 2, description: Whether the business expects this access or change}
+  - {name: masterblaster.context.expected_reason, type: text, since: 2, description: The rule or note that made it expected, or why not}
+  - {name: masterblaster.context.impact, type: array, since: 2, description: "Impact components (e.g. object:tier0, subject:executive_vip, sensitivity:regulated_health)"}
+  - {name: masterblaster.context.severity_hint, type: keyword, since: 2, description: "info, low, medium, high, critical (precomputed for SIEM rules)"}
+
+  # --- v2: posture changes (BloodHound snapshot diffs) -----------------------------------------------------------
+  - {name: masterblaster.context.change.kind, type: keyword, since: 2, description: Posture change kind}
+  - {name: masterblaster.context.change.subject, type: keyword, since: 2, description: Who gained or lost something}
+  - {name: masterblaster.context.change.object, type: keyword, since: 2, description: On which object}
+  - {name: masterblaster.context.change.before, type: object, since: 2, description: Relevant state before the change}
+  - {name: masterblaster.context.change.after, type: object, since: 2, description: Relevant state after the change}
+  - {name: masterblaster.context.change.first_detected, type: date, since: 2, description: Snapshot time that first showed the change}
+  - {name: masterblaster.context.change.source, type: keyword, since: 2, description: "Source of the snapshot (bloodhound_ce, bloodhound_enterprise, ...)"}
+  - {name: masterblaster.context.change.collection_complete, type: boolean, since: 2, description: Completeness verdict of the snapshot that showed the change}
+  # --- v3: correlated profiles (machine-derived facts + business context; asset_profile / identity_profile) ----------
+  - {name: masterblaster.context.observed.role, type: keyword, since: 3, description: "Role derived from telemetry and directory (domain_controller, web_server, workstation, ...)"}
+  - {name: masterblaster.context.observed.exposure, type: keyword, since: 3, description: "public, internal or unknown (from observed listeners and peers)"}
+  - {name: masterblaster.context.observed.importance, type: array, since: 3, description: "Importance components (public_facing, N_admin_accounts, domain_controller, tier_zero, ...)"}
+  - {name: masterblaster.context.observed.privileged, type: boolean, since: 3, description: "Identity holds a privileged role, group or Tier Zero status"}
+  - {name: masterblaster.context.observed.summary, type: text, since: 3, description: "Precomputed machine-derived summary"}
+  - {name: masterblaster.context.blast.window_days, type: long, since: 3, description: Observation window of the blast radius}
+  - {name: masterblaster.context.blast.count, type: long, since: 3, description: "Accounts (asset) or hosts (identity) counted in the blast radius (noise excluded)"}
+  - {name: masterblaster.context.blast.excluded_count, type: long, since: 3, description: "Edges listed but not counted (built-in, machine, service-only, scanner)"}
+  - {name: masterblaster.context.blast.unexpected_count, type: long, since: 3, description: Counted edges no expected-access rule or time-bound context covers}
+  - {name: masterblaster.context.blast.items, type: array, since: 3, description: "One line per edge: name (logon types; expected | UNEXPECTED | excluded: why)"}
+  - {name: masterblaster.context.blast.unexpected, type: array, since: 3, description: Names on the unexpected edges}
+  - {name: masterblaster.context.blast.summary, type: text, since: 3, description: "Plain-language blast radius ('14 hosts: 2 domain controllers, ...')"}

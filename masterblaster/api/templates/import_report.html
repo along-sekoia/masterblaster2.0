@@ -1,0 +1,16 @@
+{% extends "base.html" %}{% set nav = "operations" %}{% block title %}Import · MasterBlaster 2.0{% endblock %}{% block crumbs %}<span class="sep">/</span><a href="/admin#import">Operations</a><span class="sep">/</span><span class="here">Import</span>{% endblock %}{% block body %}
+<h1>Import {{ "applied" if report.applied else "dry run" }}</h1>
+<p class="sub">{{ filename }} · {{ report.rows }} rows.
+{% if report.applied %}The changes below were kept.{% else %}Nothing was kept: this is what an import would do. Tick “Apply” to import.{% endif %}</p>
+<div class="panel"><h2>Result</h2>
+{% if report.counts %}<div class="tablewrap"><table><tr><th>What</th><th>Count</th></tr>
+{% for k, n in report.counts | dictsort %}<tr><td>{{ k }}</td><td>{{ n }}</td></tr>{% endfor %}</table></div>
+{% else %}<p>Nothing to import.</p>{% endif %}</div>
+{% if report.unmatched_clients %}<div class="panel"><h2>Clients with no matching customer ({{ report.unmatched_clients | length }})</h2>
+<p class="muted">Their rows were skipped. Sync customers, or map the name: <span class="mono">client name = customer external id</span>.</p>
+<ul>{% for c, n in report.unmatched_clients | dictsort %}<li>{{ c }} <span class="muted">({{ n }} rows)</span></li>{% endfor %}</ul></div>{% endif %}
+{% if report.skipped %}<div class="panel"><h2>Skipped rows ({{ report.skipped | length }})</h2>
+<ul class="mono">{% for s in report.skipped[:500] %}<li>{{ s }}</li>{% endfor %}</ul>{% if report.skipped | length > 500 %}<p class="muted">first 500 shown</p>{% endif %}</div>{% endif %}
+{% if report.conflicts %}<div class="panel"><h2>Names already used by another entity ({{ report.conflicts | length }})</h2>
+<ul class="mono">{% for s in report.conflicts[:500] %}<li>{{ s }}</li>{% endfor %}</ul></div>{% endif %}
+{% endblock %}

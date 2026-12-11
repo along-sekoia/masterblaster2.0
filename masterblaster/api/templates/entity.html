@@ -1,0 +1,220 @@
+{% extends "base.html" %}{% import "_ui.html" as ui %}
+{% set nav = "customers" %}{% set customer_tab = entity_type %}
+{% block title %}{{ entity.display_name }} · MasterBlaster 2.0{% endblock %}{% block crumbs %}{% set kind_title = {"host": "Hosts", "identity": "Identities", "application": "Applications"}[entity_type] %}<span class="sep">/</span><a href="/customers/{{ customer.id }}?tab={{ entity_type }}">{{ kind_title }}</a><span class="sep">/</span><span class="here">{{ entity.display_name }}</span>{% endblock %}{% block body %}
+{% set noun = {"host": "Host", "identity": "Identity", "application": "Application"}[entity_type] %}
+{% set obs = observed if observed is defined and observed else {} %}
+{% set role = (label.asset_role if label and label.asset_role) or (label.identity_type if label and label.identity_type) or (obs.role_label if obs.known) %}
+{% set open_alerts = (obs.alerts | selectattr("open") | list) if obs.alerts else [] %}
+
+<div class="page-head">
+  <div>
+    <div class="eb">{{ noun }}{% if role %} · {{ ui.label(role) }}{% endif %}</div>
+    <h1>{{ entity.display_name }}</h1>
+    <p class="facts">{{ ui.crit(row.criticality) }}{% if not (label and label.criticality) %}<span class="muted">default, not labelled</span>{% endif %}
+      {% if obs.os %}<span>{{ obs.os }}</span>{% endif %}
+      {% if label and label.business_owner %}<span>Owner {{ label.business_owner }}</span>{% endif %}
+      {% if obs.exposure %}<span>{{ "Public" if obs.exposure == "public" else ui.label(obs.exposure) | capitalize }}</span>{% endif %}
+      {% if label and label.trust %}<span>{{ ui.label(label.trust) | capitalize }}</span>{% endif %}
+      {% if obs.updated %}<span>Telemetry {{ ui.when(obs.updated) }}</span>{% endif %}</p>
+  </div>
+  <div class="actions">
+    {% if observed is defined %}<nav class="seg" aria-label="Window">{% for d in (7, 30, 90) %}<a href="?window={{ d }}" class="{{ 'on' if window == d }}">{{ d }} d</a>{% endfor %}</nav>{% endif %}
+    <button type="button" class="ghost sm" data-open="labels">{{ "Edit labels" if can_edit else "Labels" }}</button>
+    {% if can_edit and entity_type != "application" %}<a class="btn sm" href="/customers/{{ customer.id }}?tab=rules">Add expected access</a>{% endif %}
+  </div>
+</div>
+
+{% set pending = requests | selectattr("status", "equalto", "pending") | list %}
+{% if pending %}<div class="flash warn">Waiting for SOC approval:
+{% for r in pending %}{% for k, val in r.payload.items() %}{{ ui.label(k) }} → <strong>{{ val }}</strong>{{ ", " if not loop.last }}{% endfor %} (requested by {{ r.requested_by }}){{ "; " if not loop.last }}{% endfor %}</div>{% endif %}
+
+{% if brief %}
+<section class="brief" aria-labelledby="brief-title">
+  <h2 id="brief-title" class="eb">What to know</h2>
+  <ul>{% for b in brief %}<li><span class="dot {{ {'gap': 'gap', 'info': 'info', 'quiet': 'off'}[b.kind] }}" aria-hidden="true"></span><span>{{ b.text }}</span></li>{% endfor %}</ul>
+</section>
+{% endif %}
+
+<div class="split">
+<div class="primary">
+
+{% if obs.known and access %}
+<section class="sec" aria-labelledby="access-title">
+  <div class="sec-head"><h2 id="access-title">{{ "Who logs on here" if entity_type == "host" else "Where it logs on" }}</h2>
+    <span class="muted">{{ access | length }} · last {{ window }} days · not covered first</span></div>
+  <div class="tablewrap plain"><table>
+  <tr><th>{{ "Account" if entity_type == "host" else "Host" }}</th><th>Expected?</th><th>{{ "How" if entity_type == "host" else "Role" }}</th><th class="r">Last seen</th><th class="r">Count</th></tr>
+  {% for a in access[:12] %}<tr>
+    {% if entity_type == "host" %}<td><a href="/entities/identity/{{ a.identity_id }}">{{ a.account }}</a>{% if a.privileged %} <span class="muted">privileged</span>{% endif %}</td>
+    {% else %}<td><a href="/entities/host/{{ a.host_id }}">{{ a.host }}</a>{% if a.exposure == "public" %} <span class="muted">public</span>{% endif %}</td>{% endif %}
+    <td>{% if a.excluded %}<span class="muted" title="{{ a.excluded }}">Noise</span>{% elif a.expected %}<span class="ok-text" title="{{ a.expected_reason or '' }}">Expected</span>{% else %}<span class="gap-text">Not covered</span>{% endif %}</td>
+    <td class="muted">{% if entity_type == "host" %}{{ a.logon_types | join(", ") | lower | replace("_", " ") }}{% if a.cached_credentials %} · credentials cached{% endif %}{% else %}{{ ui.label(a.role or "unknown") }}{% endif %}</td>
+    <td class="r muted">{{ ui.when(a.last_seen) }}</td><td class="r num muted">{{ a.count }}</td></tr>{% endfor %}
+  </table></div>
+  {% if access | length > 12 %}<details><summary>All {{ access | length }}</summary>
+  <div class="tablewrap plain scroll"><table>{% for a in access[12:] %}<tr>
+    <td>{% if entity_type == "host" %}<a href="/entities/identity/{{ a.identity_id }}">{{ a.account }}</a>{% else %}<a href="/entities/host/{{ a.host_id }}">{{ a.host }}</a>{% endif %}</td>
+    <td>{% if a.excluded %}<span class="muted">Noise</span>{% elif a.expected %}<span class="ok-text">Expected</span>{% else %}<span class="gap-text">Not covered</span>{% endif %}</td>
+    <td class="r muted">{{ ui.when(a.last_seen) }}</td><td class="r num muted">{{ a.count }}</td></tr>{% endfor %}</table></div></details>{% endif %}
+</section>
+{% endif %}
+
+{% if timeline %}
+<section class="sec" aria-labelledby="tl-title">
+  <div class="sec-head"><h2 id="tl-title">What happened</h2><span class="muted">changes, alerts and label requests</span></div>
+  <ul class="timeline">{% for t in timeline %}<li><span class="muted">{{ ui.when(t.when) }}</span><span class="dot {{ t.dot }}" aria-hidden="true"></span>
+    <span>{% if t.alert %}<a href="/customers/{{ customer.id }}/alerts/{{ t.alert }}">{{ t.text }}</a>{% else %}{{ t.text }}{% endif %}</span></li>{% endfor %}</ul>
+</section>
+{% endif %}
+
+{% if reach %}
+<section class="sec" aria-labelledby="reach-title">
+  <div class="sec-head"><h2 id="reach-title">If it is compromised</h2><span class="muted">{{ blast.label }}</span></div>
+  <p style="margin:0 0 12px">{% if entity_type == "identity" %}This account reaches{% else %}The accounts seen here reach{% endif %} {{ blast.summary }}.</p>
+  <div class="reach">
+  {% for b in reach %}
+    <div class="{{ 'tier0' if b.level == 'tier0' and b.hosts }}"><div class="actions" style="justify-content:space-between">{{ ui.crit(b.level) }}<span class="muted num">{{ b.hosts | length }}</span></div>
+      <div class="hosts">{% for h in b.hosts[:24] %}<a class="tag {{ 'gap' if h.expected is defined and not h.expected }}" href="/entities/host/{{ h.host_id }}" title="{{ h.expected_reason or ui.label(h.role) }}">{{ h.host }}</a>{% else %}<span class="muted">none</span>{% endfor %}
+      {% if b.hosts | length > 24 %}<span class="muted">+{{ b.hosts | length - 24 }}</span>{% endif %}</div></div>
+  {% endfor %}
+  </div>
+  <div class="legend"><span><span class="tag">host</span> covered by a rule</span><span><span class="tag gap">host</span> not covered</span></div>
+</section>
+{% endif %}
+
+{% if ledger %}
+<details class="sec">
+  <summary class="sec-head"><h2>Declared and observed, side by side</h2><span class="muted">{{ score.match }} of {{ score.judged }} fit{% if score.gap %} · {{ score.gap }} gap{{ "s" if score.gap != 1 }}{% endif %}</span></summary>
+  <section class="ledger" aria-label="Declared versus observed">
+    <div class="lrow head">
+      <div><span class="eb" style="color:var(--ink)">Declared</span><span class="note">Business context for {{ customer.name }}</span></div>
+      <div class="fit"><span class="eb">Fit</span></div>
+      <div><span class="eb" style="color:var(--ink)">Observed</span><span class="note">{{ obs.label if obs.known else "no telemetry yet" }}</span></div>
+    </div>
+    {% for x in ledger %}
+    <div class="lrow {{ 'is-gap' if x.fit == 'gap' }}">
+      <div class="facet"><span class="eb">{{ x.facet }}</span></div>
+      <div>{% if x.declared %}{{ x.declared }}{% else %}<span class="muted">Nothing declared.</span>{% endif %}</div>
+      <div class="fit">{{ ui.fit(x.fit, x.fit_text) }}{% if x.note %}<span class="note">{{ x.note }}</span>{% endif %}</div>
+      <div>{% if x.observed %}{{ x.observed }}{% else %}<span class="muted">Nothing observed.</span>{% endif %}</div>
+    </div>
+    {% endfor %}
+  </section>
+</details>
+{% endif %}
+
+{% if obs.known %}
+{% if entity_type == "host" %}
+  {% if obs.listeners %}<details class="sec"><summary class="sec-head"><h2>Listening ports</h2><span class="muted">{{ obs.listeners | length }} · exposure {{ obs.exposure }}</span></summary>
+  <div class="tablewrap plain"><table><tr><th>Bind</th><th>Port</th><th>Process</th><th>External peer</th></tr>
+  {% for li in obs.listeners %}<tr><td class="mono">{{ li.bind }}</td><td class="num">{{ li.port }}</td><td class="mono">{{ li.process }}</td><td>{{ "yes" if li.external_peer_seen else "no" }}</td></tr>{% endfor %}</table></div></details>{% endif %}
+  {% if obs.observed_applications %}<details class="sec"><summary class="sec-head"><h2>Applications that ran</h2><span class="muted">{{ obs.observed_applications | length }} · what ran, not what is installed</span></summary>
+  <div class="actions">{% for app in obs.observed_applications[:60] %}<span class="tag mono">{{ app }}</span>{% endfor %}</div></details>{% endif %}
+{% else %}
+  {% set o = obs.observed %}
+  {% if o and o.n %}<details class="sec" open><summary class="sec-head"><h2>Typically</h2><span class="muted">{{ o.n }} sign-ins</span></summary>
+    <p style="margin:0 0 6px"><span class="muted">Platforms:</span> {% for p in o.platforms %}{{ p.value }} {{ p.pct }}%{{ ", " if not loop.last }}{% endfor %}</p>
+    <p style="margin:0 0 6px"><span class="muted">Countries:</span> {% for c in o.countries %}{{ c.value }} {{ c.pct }}%{{ ", " if not loop.last }}{% endfor %}</p>
+    <div class="actions"><span class="muted">Clients:</span>{% for u in o.user_agents %}<span class="tag {{ 'gap' if u.non_browser_or_legacy }}">{{ u.family }}{{ " " ~ u.major if u.major }} ({{ u.count }})</span>{% endfor %}</div>
+    {% if obs.mfa and obs.mfa.registered %}<p style="margin:8px 0 0"><span class="muted">MFA:</span> {% for m in obs.mfa.registered %}{{ m.method }} <span class="muted">({{ ui.label(m.strength) }}, since {{ m.first_seen[:10] }})</span>{{ ", " if not loop.last }}{% endfor %}</p>{% endif %}
+  </details>{% endif %}
+  {% if obs.risk %}<details class="sec"><summary class="sec-head"><h2>Identity protection risk</h2><span class="muted">{{ obs.risk | length }}</span></summary>
+  <div class="tablewrap plain"><table><tr><th>Risk</th><th>Level</th><th>State</th><th>Detections</th><th>Last detected</th><th>Last IP</th></tr>
+  {% for k in obs.risk %}<tr><td>{{ k.type }}</td><td><span class="pill {{ 'c-critical' if k.level == 'high' else ('c-high' if k.level == 'medium' else 'c-standard') }}">{{ k.level or "unknown" }}</span></td><td>{{ k.state or "unknown" }}</td><td class="num">{{ k.count }}</td><td>{{ ui.when(k.last_seen) }}</td><td class="mono">{{ k.last_ip or "" }}{{ " (" ~ k.last_country ~ ")" if k.last_country }}</td></tr>{% endfor %}</table></div></details>{% endif %}
+  {% if obs.account_changes %}<details class="sec"><summary class="sec-head"><h2>Account changes</h2><span class="muted">audit log{% if obs.account_enabled == false %} · disabled{% endif %}</span></summary>
+  <div class="tablewrap plain"><table><tr><th>Change</th><th>Properties changed</th><th>By</th><th>Times</th><th>Last</th></tr>
+  {% for a in obs.account_changes %}<tr><td>{{ ui.label(a.change) }}</td><td class="mono">{{ a.properties | join(", ") }}</td><td class="mono">{{ a.by or "" }}</td><td class="num">{{ a.count }}</td><td>{{ ui.when(a.last_seen) }}</td></tr>{% endfor %}</table></div></details>{% endif %}
+  {% if obs.group_changes %}<details class="sec"><summary class="sec-head"><h2>Group membership changes</h2><span class="muted">audit log</span></summary>
+  <div class="tablewrap plain"><table><tr><th>Group</th><th>Last change</th><th>By</th><th>Added</th><th>Removed</th><th>When</th></tr>
+  {% for g in obs.group_changes %}<tr><td>{{ g.group }}</td><td>{{ g.last_change }}</td><td class="mono">{{ g.by or "" }}</td><td class="num">{{ g.added }}</td><td class="num">{{ g.removed }}</td><td>{{ ui.when(g.last_seen) }}</td></tr>{% endfor %}</table></div></details>{% endif %}
+  {% if obs.consents_granted %}<details class="sec"><summary class="sec-head"><h2>Application consents granted</h2><span class="muted">{{ obs.consents_granted | length }}</span></summary>
+  <div class="tablewrap plain"><table><tr><th>Application</th><th>Permissions</th><th>Consent</th><th>When</th></tr>
+  {% for c in obs.consents_granted %}<tr><td class="mono">{{ c.app_id }}</td><td class="mono">{{ c.scopes | join(" ") }}</td><td>{{ "admin (all users)" if c.consent_type == "AllPrincipals" else ("user" if c.consent_type == "Principal" else "unknown") }}</td><td>{{ ui.when(c.last_seen) }}</td></tr>{% endfor %}</table></div></details>{% endif %}
+{% endif %}
+{% endif %}
+</div>
+
+<aside class="aside">
+<section class="sec" aria-labelledby="declared-title">
+  <div class="sec-head"><h2 id="declared-title">Declared</h2><button type="button" class="link" data-open="labels">{{ "Edit" if can_edit else "View" }}</button></div>
+  {% if label %}
+  <dl class="kv">
+    <dt>Criticality</dt><dd>{{ ui.crit(row.criticality, sm=True) }}</dd>
+    {% for f in fields if f not in ("criticality", "notes") and label[f] %}<dt>{{ ui.label(f) | capitalize }}</dt><dd>{% if f == "sensitivity" %}{{ label[f] | map("replace", "_", " ") | join(", ") }}{% else %}{{ ui.label(label[f]) }}{% endif %}</dd>{% endfor %}
+    {% if label.notes %}<dt>Notes</dt><dd>{{ label.notes }}</dd>{% endif %}
+  </dl>
+  <p class="note">Labels v{{ label.version }} by {{ label.updated_by }}</p>
+  {% else %}<p class="muted" style="margin:0">Nothing declared yet. {% if can_edit %}<button type="button" class="link" data-open="labels">Label it</button>{% endif %}</p>{% endif %}
+</section>
+
+{% if context %}
+<section class="sec" aria-labelledby="ctx-title">
+  <div class="sec-head"><h2 id="ctx-title">Active context</h2><a href="/customers/{{ customer.id }}?tab=context">All</a></div>
+  {% for i in context %}<p class="item"><strong>{{ i.title }}</strong><span class="note">{{ ui.label(i.kind) | capitalize }}{% if i.valid_until %} · until {{ i.valid_until | utc }} UTC{% endif %}{% if i.case_id %} · {{ i.case_id }}{% endif %}</span></p>{% endfor %}
+</section>
+{% endif %}
+
+{% if open_alerts %}
+<section class="sec" aria-labelledby="alerts-title">
+  <div class="sec-head"><h2 id="alerts-title">Open alerts</h2><span class="muted">{{ open_alerts | length }}</span></div>
+  {% for a in open_alerts[:6] %}<p class="item"><a href="/customers/{{ customer.id }}/alerts/{{ a.id }}">{{ a.rule or a.title or a.short_id }}</a>
+    <span class="note">Urgency {{ a.urgency if a.urgency is not none else "?" }} · {{ ui.when(a.created_at) }} · {{ a.short_id or a.id }}</span></p>{% endfor %}
+</section>
+{% endif %}
+
+{% if posture is defined and posture.known %}
+{% if posture.controlled_by %}
+<section class="sec" aria-labelledby="ctl-title">
+  <div class="sec-head"><h2 id="ctl-title">Who can control it</h2><span class="muted">{{ posture.controlled_by | length }} · directory</span></div>
+  <p style="margin:0 0 6px">{% for f in posture.controlled_by[:6] %}{{ f.who }}{% if f.tier0 %} <span class="muted">(Tier Zero)</span>{% endif %}{{ ", " if not loop.last }}{% endfor %}</p>
+  {% if posture.controlled_by | length > 6 %}<details><summary>All {{ posture.controlled_by | length }}</summary>
+  <ul>{% for f in posture.controlled_by %}<li>{{ f.who }} <span class="muted">{{ ui.label(f.kind) }}{{ ", Tier Zero" if f.tier0 }}</span></li>{% endfor %}</ul></details>{% endif %}
+</section>
+{% endif %}
+{% if posture.has %}
+<section class="sec" aria-labelledby="has-title">
+  <div class="sec-head"><h2 id="has-title">Could reach through the directory</h2><span class="muted">{{ posture.has | length }}</span></div>
+  <div class="actions">{% for f in posture.has[:16] %}<span class="tag pot {{ 'priv' if f.tier0 }}">{{ f.relation }} {{ ui.label(f.what) }}</span>{% endfor %}{% if posture.has | length > 16 %}<span class="muted">+{{ posture.has | length - 16 }}</span>{% endif %}</div>
+</section>
+{% endif %}
+{% if posture.groups %}{% set priv = posture.groups | selectattr("privileged") | list %}
+<section class="sec" aria-labelledby="grp-title">
+  <div class="sec-head"><h2 id="grp-title">Groups</h2><span class="muted">{{ posture.groups | length }}{% if priv %} · {{ priv | length }} privileged{% endif %}</span></div>
+  <div class="actions">{% for g in (priv + (posture.groups | rejectattr("privileged") | list))[:16] %}<span class="tag {{ 'priv' if g.privileged }}" title="{{ 'direct member' if g.direct else 'through a nested group' }}">{{ g.name }}{{ "" if g.direct else " (nested)" }}</span>{% endfor %}{% if posture.groups | length > 16 %}<span class="muted">+{{ posture.groups | length - 16 }}</span>{% endif %}</div>
+</section>
+{% endif %}
+{% endif %}
+
+<section class="sec" aria-labelledby="aka-title">
+  <div class="sec-head"><h2 id="aka-title">Known as</h2></div>
+  <p class="mono muted" style="margin:0;line-height:1.8;overflow-wrap:anywhere">{% for a in aliases %}{{ a.value_norm if a.alias_type == "hostname" else a.value_raw }}{{ " · " if not loop.last }}{% endfor %}</p>
+</section>
+
+{% if requests %}<details class="sec"><summary class="sec-head"><h2>Change requests</h2><span class="muted">{{ requests | length }}</span></summary>
+<ul class="timeline">{% for r in requests %}<li><span class="muted">{{ ui.when(r.requested_at) }}</span><span class="dot {{ 'warn' if r.status == 'pending' else 'off' }}" aria-hidden="true"></span><span><strong>{{ r.status }}</strong> · {% for k, val in r.payload.items() %}{{ ui.label(k) }} → {{ val }}{{ ", " if not loop.last }}{% endfor %}
+  <span class="note">{{ r.requested_by }}{% if r.decided_by %} · decided by {{ r.decided_by }}{% endif %}{% if r.reason %} · {{ r.reason }}{% endif %}{% if r.decision_note %} · {{ r.decision_note }}{% endif %}</span></span></li>{% endfor %}</ul></details>{% endif %}
+</aside>
+</div>
+
+<dialog class="sheet" id="labels" aria-labelledby="labels-title">
+<form method="post" action="/entities/{{ entity_type }}/{{ entity.id }}/labels" class="in"><input type="hidden" name="csrf" value="{{ csrf }}">
+<div class="sheet-head"><h2 id="labels-title">{{ "Edit labels" if can_edit else "Labels" }}</h2><button type="button" class="link" onclick="this.closest('dialog').close()">Close</button></div>
+<fieldset {{ "disabled" if not can_edit }}>
+{% set choices = {"criticality": v.CRITICALITY, "asset_role": v.ASSET_ROLES, "identity_type": v.IDENTITY_TYPES, "trust": v.APP_TRUST} %}
+{% for f in fields %}
+  {% if f == "sensitivity" %}<div class="eb" style="margin:12px 0 6px">Sensitivity</div>
+  <div class="choices">{% for c in v.SENSITIVITY %}<label><input type="checkbox" name="sensitivity" value="{{ c }}" {{ "checked" if label and c in label.sensitivity }}><span>{{ ui.label(c) }}</span></label>{% endfor %}</div>
+  {% else %}<label for="{{ f }}">{{ ui.label(f) | capitalize }}</label>
+  {% if f in choices %}<select id="{{ f }}" name="{{ f }}"><option value="">—</option>
+    {% for c in choices[f] %}<option value="{{ c }}" {{ "selected" if label and label[f] == c }}>{{ ui.label(c) }}</option>{% endfor %}</select>
+  {% elif f == "notes" %}<textarea id="notes" name="notes">{{ label.notes if label and label.notes }}</textarea>
+  {% else %}<input id="{{ f }}" name="{{ f }}" value="{{ label[f] if label and label[f] }}">{% endif %}
+  {% endif %}
+{% endfor %}
+{% if can_edit %}
+{% if not ctx.is_soc %}<p class="help">Setting criticality to tier0 or critical, or identity type to break glass, needs SOC approval.</p>{% endif %}
+<label for="reason">Reason (sent with anything that needs approval)</label><input id="reason" name="reason">
+<p style="margin:16px 0 0"><button>Save labels</button></p>{% else %}<p class="help">Read only: your role cannot change labels.</p>{% endif %}
+</fieldset></form>
+</dialog>
+{% endblock %}

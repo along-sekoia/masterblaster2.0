@@ -1,0 +1,225 @@
+{% extends "base.html" %}{% import "_ui.html" as ui %}
+{% set nav = "customers" %}{% set customer_tab = tab %}
+{% set titles = {"overview": "Overview", "host": "Hosts", "identity": "Identities", "application": "Applications", "rules": "Expected access", "context": "Time-bound context", "groups": "Directory groups", "posture": "Posture changes", "alerts": "Alerts"} %}
+{% block title %}{{ titles.get(tab, tab) }} · {{ customer.name }} · MasterBlaster 2.0{% endblock %}{% block crumbs %}<span class="sep">/</span><span class="here">{{ titles.get(tab, tab) }}</span>{% endblock %}{% block body %}
+<div class="page-head">
+  <div><div class="eb">{{ customer.name }}</div><h1>{{ titles.get(tab, tab) }}</h1></div>
+  {% if tab == "overview" and ctx.is_soc and ctx.role == "admin" %}<a class="btn ghost" href="/admin/publish/{{ customer.id }}">Publishing &amp; sources</a>{% endif %}
+</div>
+
+{% if tab == "overview" %}
+{% set o = overview %}
+<div class="stats">
+  <div class="stat"><span class="eb">Business context coverage</span><span class="big">{{ o.pct ~ "%" if o.pct is not none else "—" }}</span>
+    <div class="meter" aria-hidden="true"><span style="width:{{ o.pct or 0 }}%"></span></div>
+    <span class="note">{{ o.labelled }} of {{ o.known }} hosts and identities labelled</span></div>
+  <div class="stat t0"><span class="eb">Crown jewels</span><span class="big">{{ o.crit.get("tier0", 0) }} · {{ o.crit.get("critical", 0) }}</span><span class="note">labelled Tier 0 · Critical</span></div>
+  <a class="stat" href="?tab=rules"><span class="eb">Expected access</span><span class="big">{{ o.rules }}</span><span class="note">rule{{ "s" if o.rules != 1 }} · {{ o.active_context }} active time-bound item{{ "s" if o.active_context != 1 }}</span></a>
+  <a class="stat {{ 'gap' if o.unexpected_changes }}" href="?tab=posture"><span class="eb">Unexpected changes · 30 d</span><span class="big">{{ o.unexpected_changes }}</span><span class="note">high or critical directory changes nobody explained</span></a>
+  {% if o.pending %}<a class="stat gap" href="/approvals"><span class="eb">Waiting on the SOC</span><span class="big">{{ o.pending }}</span><span class="note">change{{ "s" if o.pending != 1 }} to approve</span></a>{% endif %}
+</div>
+
+<div class="split">
+<div class="primary">
+  <h2 style="margin-top:0">Next best actions</h2>
+  {% for t in o.actions %}
+  <div class="task">
+    <span class="n {{ t.tone }}">{{ t.count }}</span>
+    <div class="body"><strong>{{ t.title }}</strong><span>{{ t.why }}</span>
+      <div class="actions" style="margin-top:6px">{% for it in t["items"] %}{% if t.etype %}<a class="tag" href="/entities/{{ t.etype }}/{{ it.id }}">{{ it.name }}</a>{% else %}<span class="tag">{{ it.name }}</span>{% endif %}{% endfor %}
+      {% if t.count > t["items"] | length %}<span class="muted">+{{ t.count - t["items"] | length }} more</span>{% endif %}</div></div>
+    {% if t.key == "ending" %}<a class="btn ghost sm" href="?tab=context">Review</a>{% elif t.etype %}<a class="btn ghost sm" href="?tab={{ t.etype }}">Open list</a>{% endif %}
+  </div>
+  {% else %}
+  <div class="empty">Nothing obvious to curate. {% if not o.known %}Hosts and identities appear once telemetry collection is on, or after an import (Operations → Import).{% else %}Keep rules and time-bound context current as things change.{% endif %}</div>
+  {% endfor %}
+</div>
+<aside class="aside">
+  <section class="card"><h2>What MasterBlaster knows</h2>
+  <ul class="checklist">
+  {% for key, title in (("host", "Hosts"), ("identity", "Identities"), ("application", "Applications")) %}{% set c = o.counts[key] %}
+  <li style="justify-content:space-between"><a href="?tab={{ key }}">{{ title }}</a><span class="num">{{ c.total }} <span class="muted">· {{ c.labelled }} labelled</span></span></li>{% endfor %}
+  </ul></section>
+  {% if pipeline is defined %}
+  <section class="card"><h2>Pipeline</h2>
+  <ul class="checklist">
+    <li>{{ ui.dot("ok" if customer.collect_enabled else "off", "") }}<div><strong>Telemetry</strong> {{ "on" if customer.collect_enabled else "off" }}<span class="note">{{ pipeline.collect[1] }}{% if pipeline.collect[2] %}: {{ pipeline.collect[2] }}{% endif %}</span></div></li>
+    <li>{{ ui.dot(pipeline.directory[0], "") }}<div><strong>Directory</strong><span class="note">{{ pipeline.directory[1] }}{% if pipeline.directory[2] %}: {{ pipeline.directory[2] }}{% endif %}</span></div></li>
+    <li>{{ ui.dot("ok" if customer.enabled else "off", "") }}<div><strong>Publishing</strong> {{ "on" if customer.enabled else "off" }}<span class="note">{{ pipeline.publish[1] }}{% if pipeline.publish[2] %}: {{ pipeline.publish[2] }}{% endif %}</span></div></li>
+  </ul></section>
+  {% endif %}
+</aside>
+</div>
+
+{% elif entities is defined %}
+{% set noun = {"host": "host", "identity": "identity", "application": "application"}[tab] %}
+<div class="listbar">
+  <nav class="views" aria-label="Views">{% for k, t, n in views %}<a href="?tab={{ tab }}&amp;view={{ k }}{{ '&q=' ~ (q | urlencode) if q }}" class="{{ 'on' if k == view }}" {% if k == view %}aria-current="page"{% endif %}>{{ t }} <span class="{{ 'need' if k == 'attention' and n }}">{{ n }}</span></a>{% endfor %}</nav>
+  <form class="find" method="get" role="search"><input type="hidden" name="tab" value="{{ tab }}"><input type="hidden" name="view" value="{{ view }}">
+    {{ ui.icon("search", 14) }}<input name="q" value="{{ q }}" type="search" aria-label="Search names and aliases" placeholder="Search names and aliases"></form>
+</div>
+{% if entities %}
+<div class="tablewrap plain list"><table>
+{% if tab == "host" %}
+<tr><th>Host</th><th>Criticality</th><th>Accounts</th><th>Needs attention</th><th class="r">Telemetry</th></tr>
+{% elif tab == "identity" %}
+<tr><th>Identity</th><th>Criticality</th><th>Groups</th><th>Needs attention</th><th class="r">Last sign-in</th></tr>
+{% else %}
+<tr><th>Application</th><th>Criticality</th><th>Seen running</th><th>Owner</th><th class="r">Labelled</th></tr>
+{% endif %}
+{% for r in entities %}{% set l = r.label %}{% set o = observed.get(r.entity.id) %}{% set g = groups.get(r.entity.id) %}{% set reasons = why.get(r.entity.id) or [] %}
+<tr>
+<td><a href="/entities/{{ tab }}/{{ r.entity.id }}" class="name">{{ r.entity.display_name }}</a>
+  {% set kind = {"host": l.asset_role if l, "identity": l.identity_type if l, "application": l.trust if l}[tab] %}
+  <span class="note">{% if kind %}{{ ui.label(kind) | capitalize }}{% elif tab == "host" and o and o.role %}{{ o.role | capitalize }} <span class="muted">(observed)</span>{% elif tab == "identity" and o and o.privileged %}Privileged{% else %}Not labelled{% endif %}{% if tab == "host" and o and o.os %} · {{ o.os }}{% endif %}{% if l and (l.business_owner or l.department) and tab != "application" %} · {{ l.business_owner or l.department }}{% endif %}</span></td>
+<td>{% if l and l.criticality or r.criticality != "standard" %}<span class="crit-{{ r.criticality }}">{{ {"tier0": "Tier 0"}.get(r.criticality, r.criticality | capitalize) }}</span>{% else %}<span class="muted">—</span>{% endif %}</td>
+{% if tab == "host" %}
+<td class="muted num">{{ o.users if o else "—" }}</td>
+<td>{% for w in reasons %}<span class="why">{{ w }}</span>{% else %}<span class="muted">—</span>{% endfor %}</td>
+<td class="r muted">{{ ui.when(o.seen) if o else "—" }}</td>
+{% elif tab == "identity" %}
+<td class="muted">{% if g %}<span class="num">{{ g.total }}</span>{% if g.privileged %} · {{ g.privileged }} admin{% endif %}{% else %}—{% endif %}</td>
+<td>{% for w in reasons %}<span class="why">{{ w }}</span>{% else %}<span class="muted">—</span>{% endfor %}</td>
+<td class="r muted">{{ ui.when(o.last_signin) if o and o.last_signin else "—" }}</td>
+{% else %}
+<td class="muted">{% if o %}on {{ o.hosts }} host{{ "s" if o.hosts != 1 }} · {{ ui.when(o.seen) }}{% else %}not seen{% endif %}</td>
+<td class="muted">{{ (l.business_owner or l.technical_owner or l.department) if l and (l.business_owner or l.technical_owner or l.department) else "—" }}</td>
+<td class="r muted">{% if l %}{{ ui.when(l.updated_at) }}{% else %}not yet{% endif %}</td>
+{% endif %}
+</tr>
+{% endfor %}</table></div>
+<p class="muted list-foot">{{ entities | length }} shown of {{ total }} {{ noun if total == 1 else titles[tab] | lower }}{% if entities | length >= 200 %} · first 200: search to narrow{% endif %}.</p>
+{% elif view == "attention" %}<div class="empty">Nothing needs attention{% if q %} among matches for "{{ q }}"{% endif %}.</div>
+{% else %}<div class="empty">No {{ titles[tab] | lower }}{% if q %} match "{{ q }}"{% endif %}{% if view != "all" %} in this view{% endif %}. Telemetry and imports fill this list; you can also add one below.</div>{% endif %}
+{% if can_edit %}
+<details class="card"><summary>Add {{ {"host": "a host", "identity": "an identity", "application": "an application"}[tab] }} by hand</summary>
+<form method="post" action="/customers/{{ customer.id }}/entities"><input type="hidden" name="csrf" value="{{ csrf }}">
+<input type="hidden" name="entity_type" value="{{ tab }}">
+<div class="grid">
+  <div><label for="f_value">{{ {"host": "FQDN or hostname", "identity": "UPN, email, DOMAIN\\user or SID", "application": "Application name, process or hash"}[tab] }}</label><input id="f_value" name="value" required></div>
+  <div><label for="f_display_name">Display name (optional)</label><input id="f_display_name" name="display_name"></div>
+  <div><label for="f_extra_values">Other names, one per line (optional)</label><textarea id="f_extra_values" name="extra_values"></textarea></div>
+</div><p style="margin:14px 0 0"><button>Add</button></p></form></details>
+{% endif %}
+
+{% elif tab == "rules" %}
+<p class="sub">Access that is expected for this customer. Analysts and the AI agent see the reason; access outside these rules stands out.</p>
+{% if can_edit %}
+<section class="card">
+<form method="post" action="/customers/{{ customer.id }}/rules"><input type="hidden" name="csrf" value="{{ csrf }}">
+<div class="eb" style="color:var(--ink)">New expected-access rule</div>
+<div class="sentence">
+  <label for="f_who_kind" class="eb" style="position:absolute;left:-9999px">Who (kind)</label>
+  <select id="f_who_kind" name="who_kind" data-suggest="f_who_value">{% for k, hint in (("identity_type", "an identity type, e.g. it_admin"), ("identity", "an account name"), ("group", "a directory group name")) if k in v.RULE_WHO %}<option value="{{ k }}" data-hint="{{ hint }}">{{ {"identity_type": "Identities of type", "identity": "The account", "group": "Members of group"}[k] }}</option>{% endfor %}</select>
+  <label for="f_who_value" style="position:absolute;left:-9999px">Who (identity type, identity name or group name)</label>
+  <input id="f_who_value" name="who_value" required autocomplete="off">
+  may log on to
+  <label for="f_target_kind" style="position:absolute;left:-9999px">Target (kind)</label>
+  <select id="f_target_kind" name="target_kind" data-suggest="f_target_value">{% for k, hint in (("asset_role", "a host role, e.g. server"), ("criticality", "a criticality, e.g. critical"), ("host", "a host name"), ("application", "an application")) if k in v.RULE_TARGET %}<option value="{{ k }}" data-hint="{{ hint }}">{{ {"asset_role": "hosts with the role", "criticality": "hosts of criticality", "host": "the host", "application": "the application"}[k] }}</option>{% endfor %}</select>
+  <label for="f_target_value" style="position:absolute;left:-9999px">Target (asset role, criticality, host or application)</label>
+  <input id="f_target_value" name="target_value" required autocomplete="off">
+  <datalist id="f_who_value-identity_type">{% for t in v.IDENTITY_TYPES %}<option value="{{ t }}">{% endfor %}</datalist>
+  <datalist id="f_target_value-asset_role">{% for t in v.ASSET_ROLES %}<option value="{{ t }}">{% endfor %}</datalist>
+  <datalist id="f_target_value-criticality">{% for t in v.CRITICALITY %}<option value="{{ t }}">{% endfor %}</datalist>
+</div>
+<div class="eb" style="margin:4px 0 6px">How (none = any way)</div>
+<div class="choices">{% for h in v.LOGON_TYPES %}<label><input type="checkbox" name="how" value="{{ h }}"><span>{{ ui.label(h) }}</span></label>{% endfor %}</div>
+<div class="grid" style="margin-top:6px">
+  <div><label for="f_valid_from">From (optional, UTC)</label><input type="datetime-local" id="f_valid_from" name="valid_from"></div>
+  <div><label for="f_valid_until">Until (optional, UTC)</label><input type="datetime-local" id="f_valid_until" name="valid_until"></div>
+</div>
+<label for="f_reason">Because (required, shown to analysts and the AI agent)</label><textarea id="f_reason" name="reason" required placeholder="e.g. they administer the file shares"></textarea>
+<p style="margin:14px 0 0"><button>Add rule</button></p></form>
+</section>
+{% endif %}
+{% if rules %}
+<div class="tablewrap"><table>
+<tr><th>Who</th><th>May log on to</th><th>How</th><th>When</th><th>Because</th><th></th></tr>
+{% for r in rules %}
+<tr><td><span class="note">{{ ui.label(r.who_kind) }}</span>{{ ui.label(names.get(r.who_value, r.who_value)) }}</td>
+<td><span class="note">{{ ui.label(r.target_kind) }}</span>{{ ui.label(names.get(r.target_value, r.target_value)) }}</td>
+<td>{% for h in r.how %}<span class="tag">{{ ui.label(h) }}</span> {% else %}<span class="muted">any</span>{% endfor %}</td>
+<td>{% if r.valid_from or r.valid_until %}{{ r.valid_from.strftime("%Y-%m-%d") if r.valid_from else "…" }} → {{ r.valid_until.strftime("%Y-%m-%d") if r.valid_until else "…" }}{% else %}<span class="muted">always</span>{% endif %}</td>
+<td>{{ r.reason }}<span class="note">{{ r.created_by }}</span></td>
+<td>{% if can_edit %}<form method="post" action="/rules/{{ r.id }}/delete" data-confirm="{{ 'Delete this rule? Access it covers will stand out again.' if ctx.is_soc else 'Ask the SOC to delete this rule?' }}" data-confirm-danger data-confirm-ok="{{ 'Delete' if ctx.is_soc else 'Ask the SOC' }}">
+<input type="hidden" name="csrf" value="{{ csrf }}"><button class="danger sm">Delete</button></form>{% endif %}</td></tr>
+{% endfor %}</table></div>
+{% else %}<div class="empty">No expected-access rules yet. Start with how admins and service accounts normally reach servers.</div>{% endif %}
+
+{% elif tab == "context" %}
+<p class="sub">Short-lived facts that change how alerts should be read: maintenance, travel, change projects, open cases.</p>
+{% if items %}
+<div class="tablewrap"><table>
+<tr><th>State</th><th>Kind</th><th>What</th><th>Window (UTC)</th><th>Applies to</th><th></th></tr>
+{% for i in items %}{% set st = state(i) %}
+<tr><td><span class="pill s-{{ st }}">{{ st }}</span></td><td>{{ ui.label(i.kind) }}</td>
+<td><strong>{{ i.title }}</strong>{% if i.body %}<span class="note">{{ i.body }}</span>{% endif %}{% if i.case_id %}<span class="note mono">case {{ i.case_id }}</span>{% endif %}</td>
+<td class="nowrap">{{ i.valid_from.strftime("%Y-%m-%d %H:%M") if i.valid_from else "now" }} → {{ i.valid_until.strftime("%Y-%m-%d %H:%M") if i.valid_until else "open" }}
+  {% if st == "active" and i.valid_until %}<span class="note">ends {{ ui.when(i.valid_until) }}</span>{% endif %}</td>
+<td>{% for e in i.entities %}<a href="/entities/{{ e.type }}/{{ e.id }}">{{ e.name }}</a>{{ ", " if not loop.last }}{% endfor %}{% if i.countries %}<span class="note">{{ i.countries | join(", ") }}</span>{% endif %}</td>
+<td>{% if can_edit and st in ("active", "scheduled") %}<form method="post" action="/context/{{ i.id }}/close"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="ghost sm">Close</button></form>{% endif %}</td></tr>
+{% endfor %}</table></div>
+{% else %}<div class="empty">No time-bound context yet.</div>{% endif %}
+{% if can_edit %}
+<details class="card" {{ "open" if not items }}><summary>Add time-bound context</summary>
+<form method="post" action="/customers/{{ customer.id }}/context"><input type="hidden" name="csrf" value="{{ csrf }}">
+<div class="eb" style="margin-bottom:6px">Kind</div>
+<div class="choices">{% for k in v.CONTEXT_KINDS %}<label><input type="radio" name="kind" value="{{ k }}" {{ "checked" if loop.first }}><span>{{ ui.label(k) }}</span></label>{% endfor %}</div>
+<div class="grid">
+  <div><label for="f_title">Title</label><input id="f_title" name="title" required></div>
+  <div><label for="f_valid_from">Starts (optional, UTC)</label><input type="datetime-local" id="f_valid_from" name="valid_from"></div>
+  <div><label for="f_valid_until">Ends (UTC; required for maintenance, travel, change)</label><input type="datetime-local" id="f_valid_until" name="valid_until"></div>
+  <div><label for="f_hosts">Hosts, one per line</label><textarea id="f_hosts" name="hosts"></textarea></div>
+  <div><label for="f_identities">Identities, one per line</label><textarea id="f_identities" name="identities"></textarea></div>
+  <div><label for="f_countries">Countries (travel; ISO codes like FR, PE)</label><input id="f_countries" name="countries"></div>
+  <div><label for="f_case_id">SIEM case id (open case)</label><input id="f_case_id" name="case_id"></div>
+</div>
+<label for="f_body">Details</label><textarea id="f_body" name="body"></textarea>
+<p style="margin:14px 0 0"><button>Add context</button></p></form></details>
+{% endif %}
+
+{% elif tab == "alerts" %}
+<p class="sub">This customer's alerts in the SIEM (last 7 days, read only). Open one to see what MasterBlaster knows about the hosts, accounts and processes in it, as business context stood when it fired: the same context the AI agent gets.</p>
+{% if alerts_note %}<div class="flash warn">{{ alerts_note }}</div>{% endif %}
+{% if alerts %}
+<div class="row" style="margin-bottom:12px"><div><label for="quick">Filter alerts</label><input id="quick" type="search" placeholder="rule, id, status…" autocomplete="off" data-filter="tr[data-alert]"></div></div>
+<div class="tablewrap"><table><tr><th>Alert</th><th>Urgency</th><th>Status</th><th>Created</th></tr>
+{% for x in alerts %}<tr data-alert data-search="{{ ((x.rule or x.title or '') ~ ' ' ~ x.short_id ~ ' ' ~ (x.status or '')) | lower }}">
+<td><a href="/customers/{{ customer.id }}/alerts/{{ x.short_id }}"><strong>{{ x.rule or x.title }}</strong></a><span class="note mono">{{ x.short_id }}</span></td>
+<td>{{ ui.urgency(x.urgency, x.urgency_label) }}</td>
+<td>{{ x.status or "—" }}</td><td>{{ ui.when(x.created_at) }}</td></tr>{% endfor %}</table></div>
+<p class="muted" id="no-match" hidden>No alert matches.</p>
+<p class="muted">{{ alerts | length }} alert{{ "s" if alerts | length != 1 }}{% if alerts | length >= 100 %} (newest 100){% endif %}.</p>
+{% elif not alerts_note %}<div class="empty">No alerts in the last 7 days.</div>{% endif %}
+
+{% elif tab == "groups" %}
+{% if group %}
+<p class="sub"><a href="?tab=groups">All groups</a> · members of <strong>{{ group }}</strong> (directory state from BloodHound, nested memberships resolved)</p>
+{% if members %}<div class="tablewrap"><table><tr><th>Member</th><th>Kind</th><th>How</th><th>Member since</th></tr>
+{% for m in members %}<tr><td>{% if m.entity_id %}<a href="/entities/{{ m.type }}/{{ m.entity_id }}">{{ m.name }}</a>{% else %}{{ m.name }} <span class="muted">(not seen in telemetry)</span>{% endif %}</td>
+<td>{{ {"identity": "person / account", "host": "computer"}.get(m.type, m.type) }}</td>
+<td>{{ "direct" if m.direct else "through a nested group" }}</td>
+<td>{{ (m.since or "")[:10] }}</td></tr>{% endfor %}</table></div>
+{% else %}<div class="empty">No current members.</div>{% endif %}
+{% else %}
+<p class="sub">Directory groups from this customer's BloodHound source. Privileged groups first; membership changes appear under Posture changes. Expected-access rules can name a group as "who".</p>
+<form class="row" method="get" style="margin-bottom:12px"><input type="hidden" name="tab" value="groups">
+  <div><label for="q">Find a group</label><input id="q" name="q" value="{{ q }}" type="search"></div><button class="ghost">Search</button></form>
+{% if groups %}<div class="tablewrap"><table><tr><th>Group</th><th>Directory</th><th>Members</th><th>Known to MasterBlaster</th></tr>
+{% for g in groups %}<tr><td><a href="?tab=groups&amp;group={{ g.name | urlencode }}">{{ g.name }}</a>{% if g.privileged %} <span class="tag priv">privileged</span>{% endif %}</td>
+<td class="muted">{{ g.directory }}</td><td class="num">{{ g.members }}</td><td class="num muted">{{ g.known }}</td></tr>{% endfor %}</table></div>
+<p class="muted">{{ groups | length }} group{{ "s" if groups | length != 1 }} with members.</p>
+{% else %}<div class="empty">No directory groups{% if q %} match "{{ q }}"{% endif %}. The SOC connects BloodHound under Publishing &amp; sources.</div>{% endif %}
+{% endif %}
+
+{% elif tab == "posture" %}
+<p class="sub">Directory changes found by diffing successive BloodHound snapshots (last 30 days), judged against this customer's business context. Each is published to the SIEM once, where native rules can alert on unexpected high or critical ones.</p>
+{% if changes %}
+<div class="tablewrap"><table><tr><th>Detected</th><th>What</th><th>Severity</th><th>Expected?</th></tr>
+{% for c in changes %}<tr><td class="nowrap">{{ ui.when(c.detected_at) }}<span class="note">{{ ui.label(c.kind) }}</span></td>
+<td>{{ c.guidance }}{% if c.impact %}<span class="note">{{ c.impact | join(", ") }}</span>{% endif %}{% if not c.publish %}<span class="note">not sent to the SIEM (administrative group changes only)</span>{% endif %}</td>
+<td>{{ ui.severity(c.severity_hint) }}</td>
+<td>{{ ui.expected(c.expected) }}{% if c.expected %}<span class="note">{{ c.expected_reason }}</span>{% endif %}</td></tr>{% endfor %}</table></div>
+{% else %}<div class="empty">No posture changes in the last 30 days. Sources are configured by the SOC under Publishing &amp; sources.</div>{% endif %}
+{% endif %}
+{% endblock %}

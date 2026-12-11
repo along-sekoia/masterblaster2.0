@@ -1,0 +1,51 @@
+# LOCAL TEST BloodHound CE (SpecterOps official images), for developing and testing MasterBlaster's BloodHound source.
+# Not part of the product stack. Bound to 127.0.0.1 only. Passwords come from ../../secrets (git-ignored):
+#   docker compose -f dev/bloodhound/docker-compose.yml --env-file dev/bloodhound/.env up -d
+# dev/bloodhound/.env (git-ignored) holds BH_DB_PASSWORD, BH_NEO4J_PASSWORD, BH_ADMIN_PASSWORD; see docs/DEVELOPMENT.md.
+name: mb2-bloodhound
+
+services:
+  app-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: bloodhound
+      POSTGRES_DB: bloodhound
+      POSTGRES_PASSWORD: ${BH_DB_PASSWORD:?}
+    volumes: [bh-postgres:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U bloodhound -d bloodhound"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  graph-db:
+    image: neo4j:4.4.47
+    environment:
+      NEO4J_AUTH: neo4j/${BH_NEO4J_PASSWORD:?}
+      NEO4J_dbms_allow__upgrade: "true"
+    volumes: [bh-neo4j:/data]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -O /dev/null -q http://localhost:7474 || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 60
+
+  bloodhound:
+    image: specterops/bloodhound:9.9.1
+    environment:
+      bhe_disable_cypher_complexity_limit: "false"
+      bhe_enable_cypher_mutations: "false"
+      bhe_graph_query_memory_limit: "2"
+      bhe_database_connection: "user=bloodhound password=${BH_DB_PASSWORD} dbname=bloodhound host=app-db"
+      bhe_neo4j_connection: "neo4j://neo4j:${BH_NEO4J_PASSWORD}@graph-db:7687/"
+      bhe_default_admin_principal_name: admin
+      bhe_default_admin_password: ${BH_ADMIN_PASSWORD:?}
+      bhe_default_admin_expire_now: "false"
+    ports: ["127.0.0.1:8085:8080"]
+    depends_on:
+      app-db: { condition: service_healthy }
+      graph-db: { condition: service_healthy }
+
+volumes:
+  bh-postgres:
+  bh-neo4j:
